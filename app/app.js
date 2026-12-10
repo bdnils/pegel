@@ -134,7 +134,7 @@
     { id: 'all', n: 'Alle', ok: () => true },
     { id: 'read', n: '📢 Vorlesen', ok: g => /liest|zeigen/.test(g.mode) },
     { id: 'pass', n: '🔄 Rumgeben', ok: g => /rumgeben|Bluffen/.test(g.mode) },
-    { id: 'cards', n: '🃏 Karten', ok: g => ['rof', 'bus', 'pferde', 'hot', 'pyramide'].includes(g.id) },
+    { id: 'cards', n: '🃏 Karten', ok: g => ['rof', 'bus', 'pferde', 'hot', 'pyramide', 'saufjack'].includes(g.id) },
     { id: 'spicy', n: '🌶️ Spicy', ok: g => ['vorgluehen', 'nie', 'wwe', 'wop', 'paranoia'].includes(g.id) },
   ];
   let filter = 'all';
@@ -1129,6 +1129,67 @@
         }, 450);
       }
       round();
+    },
+  });
+
+  // 19 ---------- Saufjack ----------
+  GAMES.push({
+    id: 'saufjack', name: 'Saufjack', em: '🃏', c: ['#0f9b58', '#063d24'], min: 1, mode: 'Handy rumgeben',
+    sub: '17 und 4 gegen die Bank. Wer sich überkauft, trinkt.',
+    rules: () => [
+      'Reihum spielt jeder gegen die <b>Bank</b> (die App). Vorher setzt du <b>Schlücke</b> (1–10).',
+      'Ziel: näher an <b>21</b> als die Bank, ohne drüber. Bildkarten zählen 10, das Ass 11 oder 1. <b>Ziehen</b> = noch eine Karte, <b>Bleiben</b> = fertig. <b>Verdoppeln</b> = Einsatz ×2, genau eine Karte.',
+      'Die Bank zieht bis mindestens 17. <b>Verloren oder über 21:</b> Du trinkst deinen Einsatz. <b>Gewonnen:</b> Du verteilst ihn.',
+      '<b>Saufjack</b> (21 mit zwei Karten): Alle anderen trinken deinen Einsatz. Unentschieden: Ihr trinkt beide – du und der Kumpel links von dir.',
+    ],
+    play(body) {
+      let pi = rnd(players.length), bet = 3, deck = newDeck(), me, bank, doubled;
+      const draw = () => { if (deck.length < 10) deck = newDeck(); return deck.pop(); };
+      const val = h => { let t = 0, a = 0; h.forEach(c => { t += c.r === 14 ? 11 : Math.min(c.r, 10); if (c.r === 14) a++; }); while (t > 21 && a) { t -= 10; a--; } return t; };
+      const hand = (h, hide) => `<div class="bjhand">${h.map((c, i) => cardHTML(i === 1 && hide ? null : c, 'bj' + (i === h.length - 1 ? ' flip' : ''))).join('')}</div>`;
+      function betScreen() {
+        body.innerHTML = tapCard(body, `<div class="pop"><span class="label">Am Tisch</span><div class="ctext"><span class="name">${esc(players[pi])}</span></div>
+          <div class="csub">Wie viele Schlücke setzt du?</div>
+          <div class="betpick"><button data-d="-1">−</button><b>${bet}</b><button data-d="1">+</button></div></div>`, '') +
+          `<div class="btns one"><button class="gb gold" data-deal>Karten geben</button></div>`;
+        body.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { bet = Math.min(10, Math.max(1, bet + +b.dataset.d)); betScreen(); });
+        $('[data-deal]', body).onclick = deal;
+      }
+      function deal() {
+        me = [draw(), draw()]; bank = [draw(), draw()]; doubled = false; vib(30);
+        if (val(me) === 21) return finish();
+        table(true);
+      }
+      function table(hide) {
+        const v = val(me);
+        body.innerHTML = `<div class="stats"><span class="stat">${esc(players[pi])}</span><span class="stat">Einsatz: ${sipTxt(bet * (doubled ? 2 : 1))}</span></div>
+          <div class="bjtable"><div class="bjside"><span>Bank ${hide ? val([bank[0]]) + ' + ?' : val(bank)}</span>${hand(bank, hide)}</div>
+          <div class="bjside"><span>Du: <b>${v}</b></span>${hand(me)}</div></div>` +
+          (hide ? `<div class="btns ${me.length === 2 ? 'three' : ''}"><button class="gb" data-h>Ziehen</button><button class="gb gold" data-s>Bleiben</button>${me.length === 2 ? '<button class="gb dark" data-x2>×2</button>' : ''}</div>` : '');
+        if (!hide) return;
+        $('[data-h]', body).onclick = () => { me.push(draw()); vib(20); if (val(me) > 21) return finish(); if (val(me) === 21) return bankPlays(); table(true); };
+        $('[data-s]', body).onclick = bankPlays;
+        const x2 = $('[data-x2]', body); if (x2) x2.onclick = () => { doubled = true; me.push(draw()); if (val(me) > 21) return finish(); bankPlays(); };
+      }
+      function bankPlays() {
+        table(false);
+        const step = () => { if (val(bank) < 17) { bank.push(draw()); table(false); setTimeout(step, 650); } else setTimeout(finish, 500); };
+        setTimeout(step, 650);
+      }
+      function finish() {
+        const p = players[pi], left = players[(pi - 1 + players.length) % players.length];
+        const b = bet * (doubled ? 2 : 1), v = val(me), bv = val(bank), bj = v === 21 && me.length === 2;
+        table(false);
+        let cls, em, title, txt;
+        if (bj) { cls = 'good'; em = '🤑'; title = 'Saufjack!'; txt = `Alle außer ${esc(p)} trinken <b>${sipTxt(b)}</b>.`; players.forEach(x => x !== p && addSips(x, b)); }
+        else if (v > 21) { cls = 'bad'; em = '💥'; title = `Überkauft (${v})`; txt = `${esc(p)} trinkt <b>${sipTxt(b)}</b>.`; addSips(p, b); }
+        else if (bv > 21 || v > bv) { cls = 'good'; em = '😎'; title = 'Gewonnen!'; txt = `${bv > 21 ? 'Die Bank hat sich überkauft. ' : `${v} gegen ${bv}. `}${esc(p)} verteilt <b>${sipTxt(b)}</b>.`; }
+        else if (v === bv) { cls = 'neutral'; em = '🤝'; title = `Unentschieden (${v})`; txt = `${esc(p)} und ${esc(left)} trinken je <b>${sipTxt(b)}</b>.`; addSips(p, b); if (left !== p) addSips(left, b); }
+        else { cls = 'bad'; em = '🏦'; title = 'Bank gewinnt'; txt = `${bv} gegen ${v}. ${esc(p)} trinkt <b>${sipTxt(b)}</b>.`; addSips(p, b); }
+        vib(cls === 'bad' ? 300 : 80);
+        setTimeout(() => overlay(body, cls, em, title, txt, players.length > 1 ? 'Nächster Spieler' : 'Nochmal', () => { pi = (pi + 1) % players.length; betScreen(); }), 700);
+      }
+      betScreen();
     },
   });
 

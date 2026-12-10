@@ -319,3 +319,15 @@ input { font: inherit; }
 .srot .stirn .sbar { left: 70px; right: 70px; top: 26px; }
 .srot .stirn .sscore { top: 44px; }
 .srot .stirn .sword { font-size: clamp(44px, 9vw, 84px); }
+
+/* Saufjack */
+.betpick { display: flex; align-items: center; justify-content: center; gap: 22px; margin-top: 18px; }
+.betpick button { width: 56px; height: 56px; border-radius: 18px; background: rgba(255,255,255,.18); font-size: 28px; font-weight: 900; }
+.betpick b { font-size: 64px; font-weight: 900; min-width: 70px; }
+.bjtable { flex: 1; display: flex; flex-direction: column; justify-content: space-around; padding: 10px 0; }
+.bjside { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.bjside > span { font-weight: 800; font-size: 17px; background: rgba(0,0,0,.22); padding: 6px 14px; border-radius: 999px; }
+.bjhand { display: flex; justify-content: center; }
+.bjhand .pc.bj { width: 84px; height: 120px; margin-left: -26px; } .bjhand .pc.bj:first-child { margin-left: 0; }
+.bjhand .pc.bj .mid { font-size: 40px; } .bjhand .pc.bj .tl, .bjhand .pc.bj .br { font-size: 16px; }
+.btns.three { grid-template-columns: 1fr 1fr .6fr; }
