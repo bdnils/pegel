@@ -19,6 +19,7 @@ Ablauf pro Runde: 1 Punkt umsetzen → Klick-Test (app/_test.html) + Screenshot 
 - [x] Neues Spiel: Schätzfragen (v1.9.0)
 - [x] Neues Spiel: Wer bin ich? (v1.10.0)
 - [x] Neues Spiel: Saufroulette (8 Becher, Pott, goldener Becher)
+- [x] v1.14.0: Saufjack, Abend-Bilanz (Kassenbon teilen), helles Redesign „Kneipe um 23 Uhr“, neues Icon
 - [ ] Neues Spiel: Daumenkino/Kategorie-Countdown (Timer, so viele Begriffe wie möglich)
 - [x] Vorglühen: Endboss-Karten alle 20–30 Karten (15 Stück)
 - [x] Ton- und Vibrations-Schalter (v1.12.0)
