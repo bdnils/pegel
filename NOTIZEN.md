@@ -1,10 +1,10 @@
-# Pegel – Backlog für autonome Verbesserungsrunden
+﻿# Pegel – Backlog für autonome Verbesserungsrunden
 
 Ablauf pro Runde: 1 Punkt umsetzen → Klick-Test (app/_test.html) + Screenshot prüfen → commit/push (Pages aktualisiert sich) → bei größeren Schritten APK bauen + Release.
 
 ## Ideen (oben = als Nächstes)
 - [x] Neues Spiel: Spion (v1.1.0)
-- [ ] Neues Spiel: Glücksrad / Saufrad (drehen, Feld = Aufgabe)
+- [x] Neues Spiel: Saufrad (v1.2.0)
 - [ ] Neues Spiel: Paranoia (Frage geflüstert, Antwort ist ein Name; Münzwurf ob Frage verraten wird, sonst trinken)
 - [ ] Neues Spiel: Reaktionsduell (zwei Spieler, Handy in der Mitte, wer zuerst tippt bei Signal)
 - [ ] Neues Spiel: Pyramide / Saufpyramide

@@ -1,7 +1,7 @@
-/* Pegel – Trinkspiele zum Vorglühen */
+﻿/* Pegel – Trinkspiele zum Vorglühen */
 'use strict';
 (function () {
-  const VERSION = '1.1.0';
+  const VERSION = '1.2.0';
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -668,6 +668,63 @@
         }
       }
       newRound();
+    },
+  });
+
+  // 12 ---------- Saufrad ----------
+  const RAD = [
+    { l: 'Trink 2', c: '#ff5fa2', t: () => `Du trinkst ${sips(2)}.` },
+    { l: 'Verteile 3', c: '#ffd23f', t: () => `Verteile ${sips(3)}.` },
+    { l: 'SHOT', c: '#ff3d3d', t: () => 'Du trinkst einen Shot. Sofort.' },
+    { l: 'Links', c: '#7c5cff', t: () => `Dein linker Nachbar trinkt ${sips(3)}.` },
+    { l: 'Alle', c: '#00c2a8', t: () => `Alle trinken ${sips(2)}. Prost!` },
+    { l: 'Rechts', c: '#2bb3ff', t: () => `Dein rechter Nachbar trinkt ${sips(3)}.` },
+    { l: 'Trink 4', c: '#ff8a00', t: () => `Du trinkst ${sips(4)}.` },
+    { l: 'Wasserfall', c: '#3ccf4e', t: () => 'Wasserfall! Du fängst an, keiner setzt ab, bevor sein Vordermann absetzt.' },
+    { l: 'Doppelt', c: '#b05cff', t: () => 'Dreh nochmal – das nächste Ergebnis zählt doppelt!', again: true },
+    { l: 'Regel', c: '#fff', dark: true, t: () => `Stell eine Regel auf. Wer sie bricht, trinkt ${sips(2)}. Gilt bis zum nächsten Regel-Feld.` },
+    { l: 'Wahrheit', c: '#e5235a', t: () => `Die Runde stellt dir eine Frage. Antworte ehrlich – oder trink ${sips(5)}.` },
+    { l: 'Joker', c: '#16161d', t: () => 'Glück gehabt: Du bist sicher. Gib den Joker weiter, wenn du willst – dann trinkt der, den du wählst, ' + sips(3) + '.' },
+  ];
+  GAMES.push({
+    id: 'rad', name: 'Saufrad', em: '🎡', c: ['#ff3d77', '#5b1fa8'], min: 2, mode: 'Handy rumgeben',
+    sub: 'Dreh am Rad. Shot, Wasserfall, Doppelt – alles drin.',
+    rules: () => [
+      'Das Handy geht <b>reihum</b>. Wer dran ist, <b>dreht am Rad</b> (antippen).',
+      'Das Feld unter dem Pfeil bestimmt, was passiert: trinken, verteilen, Nachbarn, Wasserfall, Shot …',
+      '<b>Doppelt</b>: nochmal drehen, das nächste Ergebnis zählt doppelt. Kommt wieder Doppelt, verdreifacht es sich.',
+      'Wer das Feld nicht ausführt, trinkt einen Shot.',
+    ],
+    play(body) {
+      let pi = rnd(players.length), rot = 0, mult = 1, busy = false;
+      const N = RAD.length, seg = 360 / N;
+      const grad = RAD.map((s, i) => `${s.c} ${i * seg}deg ${(i + 1) * seg}deg`).join(',');
+      const labels = RAD.map((s, i) => `<span class="wl" style="transform:rotate(${i * seg + seg / 2}deg);color:${s.dark || s.c === '#ffd23f' ? '#1b1240' : '#fff'}"><b>${s.l}</b></span>`).join('');
+      function render() {
+        body.innerHTML = `<div class="stats"><span class="stat">${esc(players[pi])} dreht</span>${mult > 1 ? `<span class="stat" style="background:#ffd23f;color:#3a2800">×${mult}</span>` : ''}</div>
+          <div class="tapzone" data-spin><div class="wheelwrap"><div class="pointer">▼</div><div class="wheel" style="background:conic-gradient(${grad});transform:rotate(${rot}deg)">${labels}<div class="hub">🍺</div></div></div></div>
+          <div class="tapnote">Rad antippen zum Drehen</div>`;
+        $('[data-spin]', body).onclick = spin;
+      }
+      function spin() {
+        if (busy) return; busy = true;
+        const i = rnd(N), jit = (Math.random() - 0.5) * seg * 0.7;
+        const target = 360 - (i * seg + seg / 2) + jit;
+        rot = rot - (rot % 360) + 360 * 6 + target;
+        const w = $('.wheel', body); w.style.transition = 'transform 4.2s cubic-bezier(.12,.75,.12,1)'; w.style.transform = `rotate(${rot}deg)`;
+        let last = 0; const t0 = Date.now();
+        const tick = () => { const p = Date.now() - t0; if (p < 4000) { if (p - last > 60 + p / 12) { beep(1500, 0.015, 0.05); last = p; } requestAnimationFrame(tick); } };
+        tick();
+        setTimeout(() => {
+          busy = false; vib(120);
+          const s = RAD[i];
+          if (s.again) { mult = mult === 1 ? 2 : 3; overlay(body, 'neutral', '✖️', `Doppelt!`, `Nochmal drehen – das nächste Ergebnis zählt <b>×${mult}</b>.`, 'Nochmal drehen', render); return; }
+          const m = mult; mult = 1;
+          const txt = m === 1 ? s.t() : s.l === 'SHOT' ? `<b>×${m}:</b> Du trinkst ${m} Shots. Viel Spaß.` : `<b>×${m}:</b> ${s.t().replace(/(\d+) Schl(uck|ücke)/g, (x, n) => sipTxt(+n * m))}`;
+          overlay(body, s.l === 'SHOT' ? 'bad' : 'neutral', '🎡', s.l, `<span class="name">${esc(players[pi])}</span>: ${txt}`, 'Weitergeben', () => { pi = (pi + 1) % players.length; render(); });
+        }, 4300);
+      }
+      render();
     },
   });
 
