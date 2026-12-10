@@ -6,7 +6,7 @@ Ablauf pro Runde: 1 Punkt umsetzen → Klick-Test (app/_test.html) + Screenshot 
 - [x] Neues Spiel: Spion (v1.1.0)
 - [x] Neues Spiel: Saufrad (v1.2.0)
 - [x] Neues Spiel: Paranoia (v1.3.0)
-- [ ] Neues Spiel: Reaktionsduell (zwei Spieler, Handy in der Mitte, wer zuerst tippt bei Signal)
+- [x] Neues Spiel: Reaktionsduell (v1.4.0)
 - [ ] Neues Spiel: Pyramide / Saufpyramide
 - [ ] Mehr Inhalte: Vorglühen +60, Ich hab noch nie +60, Wer würde eher +50, WoP +40/+40, Bombe +40
 - [ ] Schluck-Zähler/Statistik pro Spieler am Ende („Wer hat am meisten getrunken“)

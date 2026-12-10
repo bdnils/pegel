@@ -1,7 +1,7 @@
 /* Pegel – Trinkspiele zum Vorglühen */
 'use strict';
 (function () {
-  const VERSION = '1.3.0';
+  const VERSION = '1.4.0';
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -764,6 +764,57 @@
         }, 1600);
       }
       hand();
+    },
+  });
+
+  // 14 ---------- Reaktionsduell ----------
+  GAMES.push({
+    id: 'reaktion', name: 'Reaktionsduell', em: '⚡', c: ['#ffe600', '#ff6a00'], min: 2, mode: 'Zwei gegeneinander',
+    sub: 'Handy in die Mitte. Wer bei JETZT zuerst tippt, gewinnt.',
+    rules: () => [
+      'Die App lost <b>zwei Spieler</b> aus. Legt das Handy flach zwischen euch – jeder bekommt eine Hälfte des Bildschirms.',
+      'Erst ist alles rot: <b>Finger weg!</b> Irgendwann wird es grün mit <b>JETZT!</b> – wer zuerst auf seine Hälfte tippt, gewinnt.',
+      `<b>Verlierer trinkt ${sips(3)}.</b> Wer zu früh tippt (Fehlstart), verliert sofort und trinkt ${sips(4)}.`,
+      'Manchmal kommt ein <b>Fake</b> in Gelb – wer darauf tippt, hat einen Fehlstart.',
+    ],
+    play(body) {
+      let a, b, state, t1 = null; const wins = {};
+      players.forEach(p => wins[p] = 0);
+      function pair() {
+        const s = shuffle(players.map((_, i) => i)); a = s[0]; b = s[1];
+        body.innerHTML = tapCard(body, `<div class="pop"><span class="label">Nächstes Duell</span><div class="ctext"><span class="name">${esc(players[a])}</span><br>gegen<br><span class="name">${esc(players[b])}</span></div>
+          <div class="csub">Handy flach in die Mitte legen</div></div>`, '') +
+          `<div class="btns one"><button class="gb gold" data-go>Bereit</button></div>`;
+        $('[data-go]', body).onclick = duel;
+      }
+      function duel() {
+        state = 'wait';
+        body.innerHTML = `<div class="duel"><div class="half top" data-h="a"><span>${esc(players[a])}</span><b>Finger weg …</b></div><div class="half" data-h="b"><span>${esc(players[b])}</span><b>Finger weg …</b></div></div>`;
+        const d = $('.duel', body);
+        body.querySelectorAll('[data-h]').forEach(h => h.addEventListener('pointerdown', e => { e.preventDefault(); hit(h.dataset.h); }));
+        const fake = Math.random() < 0.3;
+        t1 = setTimeout(() => {
+          if (fake) { d.className = 'duel fake'; setLabel('Noch nicht!'); beep(400, 0.1); t1 = setTimeout(go, 1200 + rnd(2500)); }
+          else go();
+        }, 1800 + rnd(3500));
+        function go() { state = 'go'; d.className = 'duel go'; setLabel('JETZT!'); beep(1200, 0.15, 0.2); vib(60); }
+        function setLabel(t) { body.querySelectorAll('.half b').forEach(x => x.textContent = t); }
+      }
+      function hit(h) {
+        if (state !== 'wait' && state !== 'go') return;
+        clearTimeout(t1);
+        const me = h === 'a' ? a : b, other = h === 'a' ? b : a;
+        const early = state === 'wait';
+        state = 'done'; vib(200);
+        let winner, loser, txt;
+        if (early) { winner = other; loser = me; txt = `Fehlstart von <span class="name">${esc(players[me])}</span>! Er trinkt <b>${sips(4)}</b>.`; }
+        else { winner = me; loser = other; txt = `<span class="name">${esc(players[me])}</span> war schneller. <span class="name">${esc(players[other])}</span> trinkt <b>${sips(3)}</b>.`; }
+        wins[players[winner]]++;
+        const board = Object.entries(wins).sort((x, y) => y[1] - x[1]).map(([n, w]) => `${esc(n)} ${w}`).join(' · ');
+        overlay(body, early ? 'bad' : 'good', early ? '🚫' : '⚡', early ? 'Fehlstart!' : 'Gewonnen!', `${txt}<br><small style="opacity:.75;font-size:14px">Siege: ${board}</small>`, 'Nächstes Duell', pair, 'Revanche', duel);
+      }
+      pair();
+      return () => clearTimeout(t1);
     },
   });
 
