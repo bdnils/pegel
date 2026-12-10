@@ -1294,7 +1294,7 @@
     scope: 'user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative user-library-read',
     tok: store.get('sp', null),
     mock: store.get('spmock', false),
-    redirect() { return NATIVE ? 'pegel://callback' : location.origin + location.pathname; },
+    redirect() { return NATIVE ? 'pegel://callback' : location.hostname === 'bdnils.github.io' ? 'https://bdnils.github.io/pegel/app/' : location.origin + location.pathname.replace(/index\.html$/, ''); },
     b64(u8) { return btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
     async login() {
       const v = this.b64(crypto.getRandomValues(new Uint8Array(48)));
