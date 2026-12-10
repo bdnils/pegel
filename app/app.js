@@ -1,7 +1,7 @@
 /* Pegel – Trinkspiele zum Vorglühen */
 'use strict';
 (function () {
-  const VERSION = '1.7.0';
+  const VERSION = '1.8.0';
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -115,6 +115,14 @@
     setTimeout(() => d.remove(), 2600);
   }
 
+  const FILTERS = [
+    { id: 'all', n: 'Alle', ok: () => true },
+    { id: 'read', n: '📢 Vorlesen', ok: g => /liest|zeigen/.test(g.mode) },
+    { id: 'pass', n: '🔄 Rumgeben', ok: g => /rumgeben|Bluffen/.test(g.mode) },
+    { id: 'cards', n: '🃏 Karten', ok: g => ['rof', 'bus', 'pferde', 'hot', 'pyramide'].includes(g.id) },
+    { id: 'spicy', n: '🌶️ Spicy', ok: g => ['vorgluehen', 'nie', 'wwe', 'wop', 'paranoia'].includes(g.id) },
+  ];
+  let filter = 'all';
   function renderHome() {
     screen = 'home';
     const h = HAERTE.find(x => x.f === haerte) || HAERTE[1];
@@ -128,9 +136,10 @@
       <div class="panel"><div class="panel-h"><span>Härte</span></div>
         <div class="seg">${HAERTE.map(x => `<button class="${x.f === haerte ? 'on' : ''}" data-h="${x.f}">${x.n}</button>`).join('')}</div>
         <div class="seg-note">${h.d}</div></div>
-      <div class="sect">Spiele</div>
-      <div class="grid">${GAMES.map((g, i) => `<button class="gc ${i === 0 || (i === GAMES.length - 1 && GAMES.length % 2 === 0) ? 'wide' : ''}" style="--c1:${g.c[0]};--c2:${g.c[1]}" data-g="${g.id}">
-        <span class="em">${g.em}</span><span class="tag">${g.mode}</span><h3>${g.name}</h3><p>${g.sub}</p></button>`).join('')}</div>
+      <div class="sect"><span>Spiele</span><button class="rndbtn" data-a="random">🎲 Zufall</button></div>
+      <div class="filters">${FILTERS.map(f => `<button class="${f.id === filter ? 'on' : ''}" data-f="${f.id}">${f.n}</button>`).join('')}</div>
+      <div class="grid">${(() => { const list = GAMES.filter(g => FILTERS.find(f => f.id === filter).ok(g)); return list.map((g, i) => `<button class="gc ${i === 0 || (i === list.length - 1 && list.length % 2 === 0) ? 'wide' : ''}" style="--c1:${g.c[0]};--c2:${g.c[1]};--i:${i}" data-g="${g.id}">
+        <span class="em">${g.em}</span><span class="tag">${({ 'Einer liest vor': '📢 Vorlesen', 'Alle zeigen': '👉 Zeigen', 'Handy rumgeben': '🔄 Rumgeben', 'Zwei gegeneinander': '⚔️ Duell', 'Bluffen': '🤥 Bluffen' })[g.mode] || g.mode}</span><h3>${g.name}</h3><p>${g.sub}</p></button>`).join(''); })()}</div>
       <div class="foot">Pegel ${VERSION} · nur ab 18 · trinkt zwischendurch Wasser<br>und keiner fährt danach mehr Auto.</div>
     </div>`;
     app.onclick = e => {
@@ -140,6 +149,8 @@
       if (b.dataset.a === 'tally') return tallySheet(renderHome);
       if (b.dataset.h) { haerte = +b.dataset.h; store.set('haerte', haerte); return renderHome(); }
       if (b.dataset.g) openGame(GAMES.find(g => g.id === b.dataset.g));
+      if (b.dataset.f) { filter = b.dataset.f; const y = window.scrollY; renderHome(); window.scrollTo(0, y); }
+      if (b.dataset.a === 'random') { const pool = GAMES.filter(g => g.min <= Math.max(players.length, 2)); const g = pool[rnd(pool.length)]; b.classList.add('spin'); vib(40); setTimeout(() => openGame(g), 450); }
     };
   }
 
