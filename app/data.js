@@ -414,3 +414,26 @@ BOMBE.push(
   'Dinge, die man mit einer Gurke machen kann', 'Wörter, die mit „Bier“ beginnen', 'Kneipenspiele', 'Pornokategorien', 'Spitznamen für Penisse', 'Dinge, die schnell vorbei sind',
   'Dinge, die man nicht seiner Mutter erzählt', 'Länder, in denen man feiern kann', 'Partyorte in Deutschland', 'Fußballspieler mit K', 'Zeichentrickserien', 'Getränke mit Rum',
 );
+
+/* ---------- Schätzfragen: [Frage, Lösung als Text] ---------- */
+const SCHAETZ = [
+  ['Wie hoch ist die Zugspitze?', '2.962 Meter'], ['Wie viele Knochen hat ein erwachsener Mensch?', '206'], ['Wie hoch ist der Eiffelturm?', '330 Meter'],
+  ['In welchem Jahr fiel die Berliner Mauer?', '1989'], ['In welchem Jahr landeten Menschen zum ersten Mal auf dem Mond?', '1969'], ['Wie viele Länder sind in der EU?', '27'],
+  ['Wie lang ist der Rhein?', 'rund 1.230 Kilometer'], ['Wie hoch ist der Mount Everest?', '8.849 Meter'], ['Wie tief ist der Marianengraben an der tiefsten Stelle?', 'knapp 11.000 Meter'],
+  ['Wie alt wurde Elvis Presley?', '42 Jahre'], ['Wie weit ist der Mond im Schnitt von der Erde entfernt?', 'rund 384.400 Kilometer'], ['Wie viele Sekunden hat ein Tag?', '86.400'],
+  ['Wie viele Zähne hat ein Erwachsener mit Weisheitszähnen?', '32'], ['Wie viele Mitgliedsstaaten haben die Vereinten Nationen?', '193'], ['Wie lang ist ein Marathon?', '42,195 Kilometer'],
+  ['Wie viele Tasten hat ein normales Klavier?', '88'], ['Wie hoch ist der Berliner Fernsehturm?', '368 Meter'], ['In welchem Jahr wurde das deutsche Reinheitsgebot erlassen?', '1516'],
+  ['Wie breit ist ein Fußballtor?', '7,32 Meter'], ['Wie hoch ist ein Fußballtor?', '2,44 Meter'], ['In welchem Jahr startete die Fußball-Bundesliga?', '1963'],
+  ['Wie viele WM-Titel haben die deutschen Männer?', '4'], ['Wie viele Herzen hat ein Oktopus?', '3'], ['Wie viele Felder hat ein Schachbrett?', '64'],
+  ['Wie viele Karten hat ein Skatblatt?', '32'], ['Wie viele Sterne hat die US-Flagge?', '50'], ['Wie viele Tage hat ein Schaltjahr?', '366'],
+  ['Wie viele Bundeskanzler hatte die Bundesrepublik – Friedrich Merz mitgezählt?', '10'], ['Wie viele Muskeln hat der Mensch ungefähr?', 'rund 650'],
+  ['Wie lange dauert Sex laut einer Studie mit 500 Paaren im Schnitt (reine Penetration)?', 'etwa 5,4 Minuten'], ['Wie lang ist ein erigierter Penis im Schnitt laut einer großen Auswertung mit über 15.000 Männern?', 'etwa 13 Zentimeter'],
+  ['Wie viele Kalorien hat ein halber Liter Pils ungefähr?', 'rund 210 kcal'], ['Wie viel Prozent Alkohol hat Jägermeister?', '35 %'], ['Wie viele Flaschen sind in einem normalen Kasten Bier (0,5 l)?', '20'],
+  ['Wie viel Liter sind in einer Maß?', '1 Liter'], ['Wie viele Einwohner hat Deutschland ungefähr?', 'rund 84 Millionen'], ['Wie viele Einwohner hat Berlin ungefähr?', 'rund 3,8 Millionen'],
+  ['Wie viele Bundesländer hat Deutschland?', '16'], ['Wie viele Beine hat eine Spinne?', '8'], ['Wie groß ist der Durchmesser der Erde?', 'rund 12.742 Kilometer'],
+  ['Wie viele Kilometer läuft ein Fußballprofi im Schnitt pro Spiel?', 'etwa 10 bis 12 Kilometer'], ['Wie viele Spieler stehen bei einem Fußballspiel insgesamt auf dem Platz?', '22'],
+  ['Wie schnell fliegt ein Passagierjet ungefähr in Reiseflughöhe?', 'rund 900 km/h'], ['Wie viele Haare hat ein Mensch ungefähr auf dem Kopf?', 'rund 100.000'],
+  ['Wie viele Liter Blut hat ein erwachsener Mann ungefähr?', 'etwa 5 bis 6 Liter'], ['Wie viele Minuten dauert ein Fußballspiel regulär?', '90'], ['Wie viele Zentimeter hat ein Meter? Nein, ernsthaft: Wie viele Millimeter hat ein Kilometer?', '1.000.000'],
+  ['In welchem Jahr wurde Deutschland zuletzt Weltmeister?', '2014'], ['Wie viele Tore fielen beim WM-Halbfinale Brasilien gegen Deutschland 2014 insgesamt?', '8 (1:7)'],
+  ['Wie viele Kilometer lang ist die Chinesische Mauer mit allen Abschnitten ungefähr?', 'rund 21.000 Kilometer'], ['Wie viele Zeitzonen hat Russland?', '11'],
+];

@@ -1,7 +1,7 @@
 /* Pegel – Trinkspiele zum Vorglühen */
 'use strict';
 (function () {
-  const VERSION = '1.8.0';
+  const VERSION = '1.9.0';
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -958,6 +958,29 @@
         });
       }
       deal();
+    },
+  });
+
+  // 16 ---------- Schätzfragen ----------
+  GAMES.push({
+    id: 'schaetzen', name: 'Schätzfragen', em: '🎯', c: ['#43e97b', '#1e6fd9'], min: 2, mode: 'Einer liest vor',
+    sub: 'Alle schätzen. Wer am weitesten weg liegt, trinkt.',
+    rules: () => [
+      'Einer liest die Frage vor. Jeder sagt <b>reihum laut seine Schätzung</b> – keiner darf eine Zahl doppelt nehmen.',
+      'Dann wird die <b>Lösung</b> aufgedeckt.',
+      `Wer <b>am weitesten daneben</b> liegt, trinkt ${sips(4)}. Wer <b>am nächsten dran</b> ist, verteilt ${sips(3)}.`,
+      `Trifft jemand <b>genau</b>, trinken alle anderen ${sips(2)}. Wer googelt, trinkt einen Shot.`,
+    ],
+    play(body) {
+      const draw = bag(SCHAETZ); let n = 0;
+      function ask() {
+        const [q, a] = draw(); n++;
+        body.innerHTML = `<div class="count">Frage ${n}</div>` + tapCard(body, `<div class="pop"><span class="label">Schätzt mal</span><div class="ctext sm">${esc(q)}</div>
+          <div class="csub">Reihum schätzen – <span class="name">${esc(pickPlayers().p)}</span> fängt an</div></div>`, '') +
+          `<div class="btns one"><button class="gb gold" data-a>Lösung zeigen</button></div>`;
+        $('[data-a]', body).onclick = () => { vib(80); overlay(body, 'neutral', '🎯', esc(a), `Am weitesten weg: <b>${sips(4)}</b><br>Am nächsten dran: verteilt <b>${sips(3)}</b><br>Genau getroffen: alle anderen <b>${sips(2)}</b>`, 'Nächste Frage', ask); };
+      }
+      ask();
     },
   });
 

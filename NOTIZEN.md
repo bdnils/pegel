@@ -16,7 +16,7 @@ Ablauf pro Runde: 1 Punkt umsetzen → Klick-Test (app/_test.html) + Screenshot 
 - [-] Einstellungen Spicy/Shots an/aus – bewusst weggelassen, der User will beides
 
 ## Neue Ideen (Runde 10)
-- [ ] Neues Spiel: Schätzfragen (alle schätzen, wer am weitesten weg liegt, trinkt; Zahlen mit Lösung)
+- [x] Neues Spiel: Schätzfragen (v1.9.0)
 - [ ] Neues Spiel: Wer bin ich? / Stirn-Raten (Handy an die Stirn, Begriffe, Zeitlimit; pro nicht erratenem Begriff trinken)
 - [ ] Neues Spiel: Saufroulette (6 Becher, einer ist „geladen“ – reihum tippen)
 - [ ] Neues Spiel: Daumenkino/Kategorie-Countdown (Timer, so viele Begriffe wie möglich)
