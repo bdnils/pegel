@@ -1,4 +1,4 @@
-﻿/* Pegel – Trinkspiele zum Vorglühen */
+/* Pegel – Trinkspiele zum Vorglühen */
 'use strict';
 (function () {
   const VERSION = '1.2.0';

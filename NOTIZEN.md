@@ -1,4 +1,4 @@
-﻿# Pegel – Backlog für autonome Verbesserungsrunden
+# Pegel – Backlog für autonome Verbesserungsrunden
 
 Ablauf pro Runde: 1 Punkt umsetzen → Klick-Test (app/_test.html) + Screenshot prüfen → commit/push (Pages aktualisiert sich) → bei größeren Schritten APK bauen + Release.
 
