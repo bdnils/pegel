@@ -437,3 +437,16 @@ const SCHAETZ = [
   ['In welchem Jahr wurde Deutschland zuletzt Weltmeister?', '2014'], ['Wie viele Tore fielen beim WM-Halbfinale Brasilien gegen Deutschland 2014 insgesamt?', '8 (1:7)'],
   ['Wie viele Kilometer lang ist die Chinesische Mauer mit allen Abschnitten ungefähr?', 'rund 21.000 Kilometer'], ['Wie viele Zeitzonen hat Russland?', '11'],
 ];
+
+/* ---------- Wer bin ich? (Stirn-Raten) ---------- */
+const STIRN_PROMIS = [
+  'Dieter Bohlen', 'Helene Fischer', 'Cristiano Ronaldo', 'Lionel Messi', 'Thomas Müller', 'Manuel Neuer', 'Angela Merkel', 'Olaf Scholz', 'Elon Musk', 'Donald Trump',
+  'Taylor Swift', 'Rihanna', 'Kim Kardashian', 'Shakira', 'Capital Bra', 'Apache 207', 'Bushido', 'Sido', 'Heidi Klum', 'Til Schweiger', 'Mickie Krause', 'DJ Ötzi',
+  'Jürgen Klopp', 'Boris Becker', 'Michael Schumacher', 'Arnold Schwarzenegger', 'Dwayne „The Rock“ Johnson', 'Brad Pitt', 'Leonardo DiCaprio', 'Harry Potter',
+  'SpongeBob', 'Homer Simpson', 'James Bond', 'Batman', 'Spider-Man', 'Darth Vader', 'Shrek', 'Pikachu', 'Super Mario', 'Neymar', 'Zlatan Ibrahimović',
+  'Kylian Mbappé', 'Erling Haaland', 'Jamal Musiala', 'MontanaBlack', 'Knossi', 'Barbie', 'Rocky Balboa', 'Tony Montana', 'Walter White', 'Jack Sparrow',
+  'Dracula', 'der Weihnachtsmann', 'der Osterhase', 'Hulk', 'Tarzan', 'Bob der Baumeister', 'Biene Maja', 'Gollum', 'Thor', 'Mr. Bean', 'Johnny Depp',
+  'Eminem', 'Snoop Dogg', 'Drake', 'Justin Bieber', 'Kanye West', 'Lady Gaga', 'Beyoncé', 'Michael Jackson', 'Freddie Mercury', 'Elvis Presley',
+  'Albert Einstein', 'Napoleon', 'Julius Caesar', 'Kleopatra', 'Mahatma Gandhi', 'die Queen', 'Wladimir Putin', 'Barack Obama', 'Mark Zuckerberg', 'Steve Jobs',
+];
+const STIRN = STIRN_PROMIS.concat(SPION);

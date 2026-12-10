@@ -1,7 +1,7 @@
 /* Pegel – Trinkspiele zum Vorglühen */
 'use strict';
 (function () {
-  const VERSION = '1.9.0';
+  const VERSION = '1.10.0';
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -981,6 +981,61 @@
         $('[data-a]', body).onclick = () => { vib(80); overlay(body, 'neutral', '🎯', esc(a), `Am weitesten weg: <b>${sips(4)}</b><br>Am nächsten dran: verteilt <b>${sips(3)}</b><br>Genau getroffen: alle anderen <b>${sips(2)}</b>`, 'Nächste Frage', ask); };
       }
       ask();
+    },
+  });
+
+  // 17 ---------- Wer bin ich? ----------
+  GAMES.push({
+    id: 'stirn', name: 'Wer bin ich?', em: '🤔', c: ['#f7971e', '#d1295b'], min: 2, mode: 'Handy rumgeben',
+    sub: 'Handy an die Stirn, die anderen erklären. 60 Sekunden.',
+    rules: () => [
+      'Wer dran ist, hält das Handy <b>an die Stirn</b> – Bildschirm zu den anderen. Die anderen <b>erklären</b> den Begriff, ohne ihn zu sagen.',
+      '<b>Erraten?</b> Rechte Hälfte des Bildschirms antippen. <b>Keine Ahnung?</b> Linke Hälfte = überspringen.',
+      `Pro übersprungenem Begriff trinkt der Rater ${sips(1)}. Unter 4 Treffern zusätzlich ${sips(3)}.`,
+      `Schafft er <b>8 oder mehr</b>, verteilt er ${sips(5)}. Dann geht das Handy an den Nächsten.`,
+    ],
+    play(body) {
+      const draw = bag(STIRN); let pi = rnd(players.length), t1 = null, t2 = null;
+      function ready() {
+        body.innerHTML = tapCard(body, `<div class="pop"><span class="label">Rater</span><div class="ctext"><span class="name">${esc(players[pi])}</span></div><div class="bomb">🤔</div><div class="csub">Handy an die Stirn, Bildschirm zu den anderen.<br>Rechts tippen = erraten · Links = weiter</div></div>`, '') +
+          `<div class="btns one"><button class="gb gold" data-go>Start (60 Sek.)</button></div>`;
+        $('[data-go]', body).onclick = countdown;
+      }
+      function countdown() {
+        let c = 3;
+        const tick = () => { if (c === 0) return run(); body.innerHTML = tapCard(body, `<div class="ctext" style="font-size:120px">${c}</div><div class="csub">Handy an die Stirn!</div>`, ''); beep(700, 0.08); c--; t1 = setTimeout(tick, 900); };
+        tick();
+      }
+      function run() {
+        const ok = [], skip = []; let word = draw(), end = Date.now() + 60000;
+        body.innerHTML = `<div class="stirn"><div class="sbar"><i></i></div><div class="sword"></div><div class="shalf l" data-s="0"><span>‹ weiter</span></div><div class="shalf r" data-s="1"><span>erraten ✓</span></div><div class="sscore"></div></div>`;
+        const W = $('.sword', body), bar = $('.sbar i', body), sc = $('.sscore', body), st = $('.stirn', body);
+        const show = () => { W.textContent = word; W.classList.remove('pop'); void W.offsetWidth; W.classList.add('pop'); sc.textContent = `✓ ${ok.length}   ✗ ${skip.length}`; };
+        show(); beep(1000, 0.12);
+        body.querySelectorAll('[data-s]').forEach(h => h.addEventListener('pointerdown', e => {
+          e.preventDefault(); if (Date.now() > end) return;
+          const good = h.dataset.s === '1'; (good ? ok : skip).push(word);
+          st.classList.remove('flash-ok', 'flash-no'); void st.offsetWidth; st.classList.add(good ? 'flash-ok' : 'flash-no');
+          good ? (beep(1300, 0.1), vib(40)) : (beep(300, 0.15), vib(120));
+          word = draw(); show();
+        }));
+        const loop = () => {
+          const left = end - Date.now(); bar.style.width = Math.max(0, left / 600) + '%';
+          if (left <= 0) return done(ok, skip);
+          if (left < 5000 && Math.floor(left / 1000) !== Math.floor((left + 100) / 1000)) beep(900, 0.05);
+          t2 = setTimeout(loop, 100);
+        };
+        loop();
+      }
+      function done(ok, skip) {
+        boomSound(); vib([200, 80, 200]);
+        const p = players[pi]; let k = n2(1) * skip.length; if (ok.length < 4) k += n2(3);
+        if (k) addSips(p, k);
+        const txt = `<b>${ok.length}</b> erraten, <b>${skip.length}</b> übersprungen.<br>` + (ok.length >= 8 ? `Stark! ${esc(p)} verteilt <b>${sips(5)}</b>${k ? ` – trinkt aber trotzdem <b>${sipTxt(k)}</b>` : ''}.` : k ? `${esc(p)} trinkt <b>${sipTxt(k)}</b>.` : 'Sauber durchgekommen.');
+        overlay(body, ok.length >= 8 ? 'good' : 'bad', ok.length >= 8 ? '🧠' : '🍺', 'Zeit um!', txt + (skip.length ? `<br><small style="opacity:.75;font-size:14px">Verpasst: ${skip.slice(0, 6).map(esc).join(', ')}</small>` : ''), 'Nächster Rater', () => { pi = (pi + 1) % players.length; ready(); });
+      }
+      ready();
+      return () => { clearTimeout(t1); clearTimeout(t2); };
     },
   });
 

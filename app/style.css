@@ -274,3 +274,14 @@ input { font: inherit; }
 @keyframes wobble { 25% { transform: rotate(-12deg) scale(1.1); } 75% { transform: rotate(12deg) scale(1.1); } }
 .gc.wide .em { transform: translateY(-50%) rotate(-8deg); }
 .gc .tag { font-size: 10px; padding: 4px 7px; }
+
+/* Wer bin ich */
+.stirn { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; touch-action: none; }
+.stirn .sword { position: relative; z-index: 2; pointer-events: none; font-size: clamp(38px, 12vw, 64px); font-weight: 900; text-align: center; padding: 0 20px; line-height: 1.1; text-shadow: 0 4px 20px rgba(0,0,0,.25); }
+.stirn .shalf { position: absolute; top: 0; bottom: 0; width: 50%; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 26px; font-weight: 900; opacity: .6; }
+.stirn .shalf.l { left: 0; } .stirn .shalf.r { right: 0; border-left: 2px dashed rgba(255,255,255,.25); }
+.stirn .sbar { position: absolute; top: 8px; left: 18px; right: 18px; height: 8px; background: rgba(0,0,0,.25); border-radius: 4px; overflow: hidden; z-index: 2; }
+.stirn .sbar i { display: block; height: 100%; width: 100%; background: #fff; border-radius: 4px; transition: width .1s linear; }
+.stirn .sscore { position: absolute; top: 26px; left: 0; right: 0; text-align: center; font-weight: 900; font-size: 18px; z-index: 2; pointer-events: none; white-space: pre; }
+.stirn.flash-ok { animation: fok .35s; } .stirn.flash-no { animation: fno .35s; }
+@keyframes fok { from { background: rgba(31,191,91,.9); } } @keyframes fno { from { background: rgba(215,38,61,.9); } }
