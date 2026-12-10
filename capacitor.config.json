@@ -1,0 +1,9 @@
+{
+  "appId": "de.bdnils.pegel",
+  "appName": "Pegel",
+  "webDir": "www",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "force",
+    "backgroundColor": "#120C2B"
+  }
+}

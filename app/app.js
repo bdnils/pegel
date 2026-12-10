@@ -1,0 +1,642 @@
+/* Pegel – Trinkspiele zum Vorglühen */
+'use strict';
+(function () {
+  const VERSION = '1.0.0';
+  const $ = (s, r = document) => r.querySelector(s);
+  const app = $('#app');
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const rnd = n => Math.floor(Math.random() * n);
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  /** Ziehstapel: gibt alles einmal in zufälliger Reihenfolge aus, dann neu gemischt */
+  function bag(arr) { let b = []; return () => { if (!b.length) b = shuffle(arr); return b.pop(); }; }
+
+  // ---------- Speicher ----------
+  const store = {
+    get(k, d) { try { const v = JSON.parse(localStorage.getItem('pegel.' + k)); return v == null ? d : v; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('pegel.' + k, JSON.stringify(v)); } catch (e) { /* voll */ } },
+  };
+  let players = store.get('players', []);
+  let haerte = store.get('haerte', 1.5);
+  const HAERTE = [{ f: 1, n: 'Locker', d: 'Normale Schluckzahlen.' }, { f: 1.5, n: 'Hart', d: 'Alle Schlücke × 1,5. Für richtiges Vorglühen.' }, { f: 2, n: 'Eskalation', d: 'Alle Schlücke × 2. Ihr wurdet gewarnt.' }];
+  const AV = ['#ffd23f', '#ff7eb6', '#7cf0c5', '#8fb6ff', '#ffa45c', '#c9a6ff', '#7fe3ff', '#f8ff8a'];
+
+  // ---------- Schlücke & Platzhalter ----------
+  const n2 = n => Math.max(1, Math.round(n * haerte));
+  const sipTxt = k => k === 1 ? '1 Schluck' : k + ' Schlücke';
+  const sips = n => sipTxt(n2(n));
+  function pickPlayers(exclude) {
+    const pool = shuffle(players.filter(p => p !== exclude));
+    return { p: pool[0] || 'Jemand', p2: pool[1] || pool[0] || 'Jemand' };
+  }
+  function fill(t, ctx) {
+    return esc(t)
+      .replace(/\{p2\}/g, `<span class="name">${esc(ctx.p2)}</span>`)
+      .replace(/\{p\}/g, `<span class="name">${esc(ctx.p)}</span>`)
+      .replace(/\{(\d+)\}/g, (m, n) => `<b>${sips(+n)}</b>`);
+  }
+
+  // ---------- Native Hülle ----------
+  const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const PL = {};
+  if (NATIVE) ['App', 'StatusBar'].forEach(n => {
+    const C0 = window.Capacitor;
+    if (C0.Plugins && C0.Plugins[n]) PL[n] = C0.Plugins[n];
+    else if (C0.registerPlugin) { try { PL[n] = C0.registerPlugin(n); } catch (e) { /* fehlt */ } }
+  });
+  function vib(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { /* egal */ } }
+
+  // ---------- Ton (für Bombe) ----------
+  let ac = null;
+  function beep(freq, dur, vol = 0.15, type = 'square') {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = freq; g.gain.value = vol;
+      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+      o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+    } catch (e) { /* kein Ton */ }
+  }
+  function boomSound() {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const len = ac.sampleRate * 1.2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5);
+      const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+      f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0.9;
+      s.buffer = buf; s.connect(f); f.connect(g); g.connect(ac.destination); s.start();
+    } catch (e) { /* kein Ton */ }
+  }
+
+  // ---------- Spielkarten ----------
+  const SUITS = ['♥', '♦', '♣', '♠'];
+  const isRed = s => s === '♥' || s === '♦';
+  const RN = { 11: 'B', 12: 'D', 13: 'K', 14: 'A' };
+  const rName = r => RN[r] || String(r);
+  const newDeck = () => shuffle(SUITS.flatMap(s => [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map(r => ({ r, s }))));
+  function cardHTML(c, cls = '') {
+    if (!c) return `<div class="pc back ${cls}"></div>`;
+    return `<div class="pc ${isRed(c.s) ? 'red' : ''} ${cls}"><span class="tl">${rName(c.r)}<br>${c.s}</span><span class="mid">${c.s}</span><span class="br">${rName(c.r)}<br>${c.s}</span></div>`;
+  }
+
+  // ---------- Screens ----------
+  let cur = null;        // laufendes Spiel { g, stop() }
+  let modalOpen = null;  // Funktion zum Schließen
+  let screen = 'home';
+  function toast(t) {
+    const d = document.createElement('div'); d.className = 'toast'; d.innerHTML = t; document.body.appendChild(d);
+    setTimeout(() => d.remove(), 2600);
+  }
+
+  function renderHome() {
+    screen = 'home';
+    const h = HAERTE.find(x => x.f === haerte) || HAERTE[1];
+    app.innerHTML = `<div class="home">
+      <div class="logo"><div><h1>Pegel</h1><small>10 Trinkspiele zum Vorglühen</small></div>
+        <button class="iconbtn" data-a="about" aria-label="Info">ⓘ</button></div>
+      <div class="panel"><div class="panel-h"><span>Spieler (${players.length})</span><button data-a="players">Bearbeiten</button></div>
+        <div class="chips">${players.map(p => `<span class="chip">${esc(p)}</span>`).join('')}<button class="chip add" data-a="players">+ Spieler</button></div></div>
+      <div class="panel"><div class="panel-h"><span>Härte</span></div>
+        <div class="seg">${HAERTE.map(x => `<button class="${x.f === haerte ? 'on' : ''}" data-h="${x.f}">${x.n}</button>`).join('')}</div>
+        <div class="seg-note">${h.d}</div></div>
+      <div class="sect">Spiele</div>
+      <div class="grid">${GAMES.map((g, i) => `<button class="gc ${i === 0 || i === GAMES.length - 1 ? 'wide' : ''}" style="--c1:${g.c[0]};--c2:${g.c[1]}" data-g="${g.id}">
+        <span class="em">${g.em}</span><span class="tag">${g.mode}</span><h3>${g.name}</h3><p>${g.sub}</p></button>`).join('')}</div>
+      <div class="foot">Pegel ${VERSION} · nur ab 18 · trinkt zwischendurch Wasser<br>und keiner fährt danach mehr Auto.</div>
+    </div>`;
+    app.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.a === 'players') return renderPlayers();
+      if (b.dataset.a === 'about') return about();
+      if (b.dataset.h) { haerte = +b.dataset.h; store.set('haerte', haerte); return renderHome(); }
+      if (b.dataset.g) openGame(GAMES.find(g => g.id === b.dataset.g));
+    };
+  }
+
+  function renderPlayers(after) {
+    screen = 'players';
+    const draw = () => {
+      app.innerHTML = `<div class="page"><div class="top"><button class="iconbtn" data-a="back">←</button><h2>Wer spielt mit?</h2></div>
+        <form class="addrow"><input id="pn" maxlength="16" placeholder="Name eingeben" autocomplete="off" enterkeyhint="done"><button type="submit">+</button></form>
+        <div class="plist">${players.map((p, i) => `<div class="prow"><div class="av" style="background:${AV[i % AV.length]}">${esc(p[0].toUpperCase())}</div><span>${esc(p)}</span>
+          <button data-up="${i}" aria-label="nach oben">↑</button><button data-del="${i}" aria-label="entfernen">✕</button></div>`).join('')}</div>
+        ${players.length < 2 ? '<div class="hint">Mindestens 2 Spieler eintragen.<br>Die Reihenfolge ist die Sitzreihenfolge – beim Weitergeben geht es in dieser Reihe.</div>' : '<div class="hint">Reihenfolge = Sitzreihenfolge. Mit ↑ umsortieren.</div>'}
+        <button class="big" data-a="done" ${players.length < 2 ? 'disabled' : ''}>${after ? 'Weiter zum Spiel' : 'Fertig'}</button></div>`;
+      const f = $('form', app), inp = $('#pn', app);
+      f.onsubmit = e => {
+        e.preventDefault(); const v = inp.value.trim().replace(/\s+/g, ' ');
+        if (!v) return; if (players.some(p => p.toLowerCase() === v.toLowerCase())) { toast('Den Namen gibt es schon.'); return; }
+        players.push(v); store.set('players', players); draw(); $('#pn', app).focus();
+      };
+    };
+    draw();
+    app.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.del != null) { players.splice(+b.dataset.del, 1); store.set('players', players); draw(); }
+      else if (b.dataset.up != null) { const i = +b.dataset.up; if (i > 0) { [players[i - 1], players[i]] = [players[i], players[i - 1]]; store.set('players', players); draw(); } }
+      else if (b.dataset.a === 'back') renderHome();
+      else if (b.dataset.a === 'done') { if (after) after(); else renderHome(); }
+    };
+  }
+
+  function sheet(html, c) {
+    closeModal();
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = `<div class="sheet" style="--c1:${c[0]};--c2:${c[1]}">${html}</div>`;
+    document.body.appendChild(m);
+    modalOpen = () => { m.remove(); modalOpen = null; };
+    m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) closeModal(); });
+    return m;
+  }
+  function closeModal() { if (modalOpen) modalOpen(); }
+
+  function rulesHTML(g, withStart) {
+    return `<div class="sheet-hero"><span class="em">${g.em}</span><div><h2>${g.name}</h2><small>${g.mode} · ${g.min > 1 ? 'ab ' + g.min + ' Spielern' : 'beliebig viele'}</small></div></div>
+      <div class="sheet-body"><ol>${g.rules().map(r => `<li>${r}</li>`).join('')}</ol>
+      <button class="big" data-close ${withStart ? 'data-start' : ''}>${withStart ? 'Los geht’s' : 'Weiter spielen'}</button></div>`;
+  }
+  function openGame(g) {
+    if (players.length < g.min) { toast(`Für ${g.name} braucht ihr mindestens ${g.min} Spieler.`); return renderPlayers(() => openGame(g)); }
+    const m = sheet(rulesHTML(g, true), g.c);
+    $('[data-start]', m).addEventListener('click', () => startGame(g));
+  }
+  function about() {
+    sheet(`<div class="sheet-hero"><span class="em">🍻</span><div><h2>Pegel</h2><small>Version ${VERSION}</small></div></div>
+      <div class="sheet-body"><ol>
+      <li><b>Spieler</b> einmal eintragen – sie gelten für alle Spiele. Die Reihenfolge ist eure Sitzreihenfolge.</li>
+      <li><b>Härte</b> multipliziert alle Schlücke: Locker ×1, Hart ×1,5, Eskalation ×2.</li>
+      <li>Ein <b>Schluck</b> ist ein richtiger Schluck, kein Nippen. Ein <b>Shot</b> ist ein Shot.</li>
+      <li>Wer nicht mehr kann, steigt aus oder trinkt Wasser. Niemand wird gezwungen. Und keiner fährt danach.</li>
+      </ol><button class="big" data-close>Alles klar</button></div>`, ['#7c5cff', '#ff5fa2']);
+  }
+
+  function startGame(g) {
+    screen = 'game';
+    app.onclick = null;
+    app.innerHTML = `<div class="game" style="--c1:${g.c[0]};--c2:${g.c[1]}">
+      <div class="ghead"><button class="iconbtn" data-x aria-label="Beenden">✕</button><div class="t">${g.em} ${g.name}</div><button class="iconbtn" data-i aria-label="Anleitung">?</button></div>
+      <div class="gbody"></div></div>`;
+    const body = $('.gbody', app);
+    $('[data-x]', app).onclick = () => quitGame();
+    $('[data-i]', app).onclick = () => sheet(rulesHTML(g, false), g.c);
+    const stop = g.play(body) || (() => {});
+    cur = { g, stop };
+  }
+  function quitGame() { if (cur) { try { cur.stop(); } catch (e) { /* egal */ } cur = null; } renderHome(); }
+
+  // Helfer für Spiele
+  const tapCard = (body, inner, note = 'Tippen für die nächste Karte') =>
+    `<div class="tapzone">${inner}</div>${note ? `<div class="tapnote">${note}</div>` : ''}`;
+  function overlay(body, cls, em, title, text, btn, fn, btn2, fn2) {
+    const d = document.createElement('div'); d.className = 'res ' + cls;
+    d.innerHTML = `<div class="em">${em}</div><h2>${title}</h2><p>${text}</p><button class="gb">${btn}</button>${btn2 ? `<button class="gb dark" style="margin-top:10px">${btn2}</button>` : ''}`;
+    body.appendChild(d);
+    const bs = d.querySelectorAll('button');
+    bs[0].onclick = e => { e.stopPropagation(); d.remove(); fn && fn(); };
+    if (bs[1]) bs[1].onclick = e => { e.stopPropagation(); d.remove(); fn2 && fn2(); };
+  }
+
+  // =====================================================================
+  //  DIE 10 SPIELE
+  // =====================================================================
+  const GAMES = [];
+
+  // 1 ---------- Vorglühen ----------
+  GAMES.push({
+    id: 'vorgluehen', name: 'Vorglühen', em: '🔥', c: ['#ff8a00', '#e5235a'], min: 2, mode: 'Einer liest vor',
+    sub: 'Der Klassiker: Aufgaben, Duelle, Regeln, Shots – alles gemischt.',
+    rules: () => [
+      'Einer hält das Handy und <b>liest jede Karte laut vor</b>. Antippen = nächste Karte.',
+      'Es gibt <b>Aufgaben</b> für einzelne Spieler, Karten für <b>alle</b>, <b>Duelle</b> und ab und zu einen <b>Shot</b>.',
+      '<b>Regeln</b> gelten eine Weile – die App sagt euch, wann sie vorbei sind. Wer eine Regel bricht, trinkt.',
+      'Wer eine Aufgabe verweigert, trinkt das Doppelte. Endlos spielbar.',
+    ],
+    play(body) {
+      const draw = bag(VORGLUEHEN); let n = 0; const active = [];
+      const LBL = { a: ['Aufgabe', ''], g: ['Alle', ''], d: ['Duell', ''], s: ['Shot', 'shot'], v: ['Neue Regel', 'rule'] };
+      function next() {
+        n++;
+        let label, cls = '', text;
+        const ended = active.findIndex(v => v.at <= n);
+        if (ended >= 0) { const v = active.splice(ended, 1)[0]; label = 'Regel vorbei'; cls = 'rule'; text = v.end; }
+        else {
+          const c = draw(); const ctx = pickPlayers();
+          [label, cls] = LBL[c[0]]; text = fill(c[1], ctx);
+          if (c[0] === 'v') active.push({ end: fill(c[2], ctx), at: n + 6 + rnd(8) });
+          if (c[0] === 's') vib(200);
+        }
+        body.innerHTML = `<div class="count">Karte ${n}</div>` + tapCard(body, `<div class="pop"><span class="label ${cls}">${label}</span><div class="ctext">${text}</div></div>`);
+      }
+      body.onclick = next; next();
+    },
+  });
+
+  // 2 ---------- Ich hab noch nie ----------
+  GAMES.push({
+    id: 'nie', name: 'Ich hab noch nie', em: '🙈', c: ['#ff5fa2', '#9b2bd6'], min: 0, mode: 'Einer liest vor',
+    sub: 'Wer es schon gemacht hat, trinkt. Mit spicy Fragen.',
+    rules: () => [
+      'Einer liest die Karte vor: <b>„Ich hab noch nie …“</b>',
+      `Jeder, der das <b>schon mal gemacht hat</b>, trinkt – normal ${sips(2)}.`,
+      'Bei <b>Doppelt</b>-Karten zählt es doppelt. Lügen bringt nichts, die Kumpels wissen es eh.',
+      'Ehrenregel: Wer bei einer Geschichte erwischt wird, die er verschweigt, trinkt einen Shot.',
+    ],
+    play(body) {
+      const draw = bag(NIE); let n = 0;
+      function next() {
+        n++; const dbl = n > 3 && Math.random() < 0.14;
+        body.innerHTML = `<div class="count">Karte ${n}</div>` + tapCard(body, `<div class="pop">${dbl ? '<span class="label shot">Doppelt</span>' : ''}
+          <div class="pre">Ich hab noch nie …</div><div class="ctext">${esc(draw())}.</div>
+          <div class="csub">Wer schon: <b>${sips(dbl ? 4 : 2)}</b></div></div>`);
+      }
+      body.onclick = next; next();
+    },
+  });
+
+  // 3 ---------- Wer würde eher ----------
+  GAMES.push({
+    id: 'wwe', name: 'Wer würde eher', em: '👉', c: ['#00c2a8', '#0a6bd6'], min: 0, mode: 'Alle zeigen',
+    sub: 'Auf drei zeigen alle auf einen. Jeder Finger kostet.',
+    rules: () => [
+      'Einer liest die Frage vor: <b>„Wer würde eher …?“</b>',
+      'Dann zählt ihr laut <b>3 – 2 – 1</b> und alle zeigen gleichzeitig auf einen Spieler. Auf sich selbst zeigen ist erlaubt.',
+      `<b>Jeder trinkt pro Finger</b>, der auf ihn zeigt, ${sips(1)}.`,
+      'Bei <b>Doppelt</b> zählt jeder Finger doppelt. Wer zu spät zeigt, trinkt 1 Schluck extra.',
+    ],
+    play(body) {
+      const draw = bag(WWE); let n = 0;
+      function next() {
+        n++; const dbl = n > 3 && Math.random() < 0.14;
+        body.innerHTML = `<div class="count">Frage ${n}</div>` + tapCard(body, `<div class="pop">${dbl ? '<span class="label shot">Doppelt</span>' : ''}
+          <div class="pre">Wer würde eher …</div><div class="ctext">${esc(draw())}?</div>
+          <div class="csub">3 – 2 – 1 – zeigen!<br>Pro Finger auf dich: <b>${sips(dbl ? 2 : 1)}</b></div></div>`);
+      }
+      body.onclick = next; next();
+    },
+  });
+
+  // 4 ---------- Wahrheit oder Pflicht ----------
+  GAMES.push({
+    id: 'wop', name: 'Wahrheit oder Pflicht', em: '😈', c: ['#ff3d3d', '#7a0f3a'], min: 2, mode: 'Handy rumgeben',
+    sub: 'Antworte ehrlich, mach die Pflicht – oder trink einen Shot.',
+    rules: () => [
+      'Das Handy geht <b>reihum</b>. Wer dran ist, wählt <b>Wahrheit</b> oder <b>Pflicht</b>.',
+      'Die Aufgabe laut vorlesen und erfüllen. Wahrheiten ehrlich beantworten – die Runde entscheidet, ob es gilt.',
+      `<b>Erfüllt?</b> Du verteilst ${sips(2)} (bei Pflicht) oder ${sips(1)} (bei Wahrheit).`,
+      '<b>Verweigert?</b> Einen Shot. Zweimal hintereinander Wahrheit geht nicht – dann ist Pflicht dran.',
+    ],
+    play(body) {
+      const dT = bag(WAHRHEIT), dP = bag(PFLICHT); let i = rnd(players.length); const lastT = {};
+      function choose() {
+        const p = players[i]; const forced = lastT[p];
+        body.innerHTML = tapCard(body, `<div class="pop"><span class="label">Handy an</span><div class="ctext"><span class="name">${esc(p)}</span></div>
+          <div class="csub">Wahrheit oder Pflicht?</div></div>`, '') +
+          `<div class="btns"><button class="gb" data-t ${forced ? 'disabled' : ''}>Wahrheit</button><button class="gb gold" data-p>Pflicht</button></div>`;
+        if (forced) body.insertAdjacentHTML('beforeend', '<div class="tapnote">Zweimal Wahrheit geht nicht – Pflicht!</div>');
+        $('[data-t]', body).onclick = () => task(false);
+        $('[data-p]', body).onclick = () => task(true);
+      }
+      function task(pf) {
+        const p = players[i]; lastT[p] = !pf;
+        const ctx = pickPlayers(p);
+        body.innerHTML = tapCard(body, `<div class="pop"><span class="label ${pf ? 'shot' : 'rule'}">${pf ? 'Pflicht' : 'Wahrheit'} · ${esc(p)}</span>
+          <div class="ctext sm">${fill(pf ? dP() : dT(), ctx)}</div></div>`, '') +
+          `<div class="btns"><button class="gb" data-ok>Gemacht ✓</button><button class="gb dark" data-no>Verweigert</button></div>`;
+        $('[data-ok]', body).onclick = () => { toast(`${esc(p)} verteilt ${sips(pf ? 2 : 1)}`); i = (i + 1) % players.length; choose(); };
+        $('[data-no]', body).onclick = () => overlay(body, 'bad', '🥃', 'Feigling!', `${esc(p)} trinkt einen Shot.`, 'Nächster', () => { i = (i + 1) % players.length; choose(); });
+      }
+      choose();
+    },
+  });
+
+  // 5 ---------- Ring of Fire ----------
+  const ROF = {
+    14: ['Wasserfall', () => 'Alle trinken gleichzeitig. Du fängst an, keiner darf absetzen, bevor sein Vordermann absetzt.'],
+    2: ['Du', () => `Such dir jemanden aus: Er trinkt ${sips(2)}.`],
+    3: ['Ich', () => `Du trinkst ${sips(3)}.`],
+    4: ['Boden', () => `Alle fassen auf den Boden. Der Letzte trinkt ${sips(3)}.`],
+    5: ['Daumen', () => `Du bist Daumenmeister bis zur nächsten 5. Legst du den Daumen auf den Tisch, machen alle nach. Der Letzte trinkt ${sips(2)}.`],
+    6: ['Jungs', () => `Alle Jungs trinken ${sips(2)}. Also … alle.`],
+    7: ['Himmel', () => `Alle Hände hoch. Der Letzte trinkt ${sips(3)}.`],
+    8: ['Kumpel', () => 'Such dir einen Trinkpartner. Bis zur nächsten 8 trinkt er jedes Mal mit, wenn du trinkst.'],
+    9: ['Reim', () => `Sag ein Wort, reihum wird gereimt. Wer stockt: ${sips(3)}.`],
+    10: ['Kategorie', () => `Nenn eine Kategorie, reihum Beispiele. Wer stockt: ${sips(3)}. Idee: <b>${esc(BOMBE[rnd(BOMBE.length)])}</b>`],
+    11: ['Regel', () => `Stell eine Regel auf. Wer sie bricht, trinkt ${sips(2)}. Gilt bis zum nächsten Buben.`],
+    12: ['Fragenmeister', () => `Bis zur nächsten Dame: Wer dir eine Frage beantwortet, trinkt ${sips(2)}.`],
+    13: ['King’s Cup', () => 'Kipp einen ordentlichen Schluck deines Getränks in den Becher in der Mitte.'],
+  };
+  GAMES.push({
+    id: 'rof', name: 'Ring of Fire', em: '👑', c: ['#ffb800', '#e0561b'], min: 0, mode: 'Handy rumgeben',
+    sub: 'Jede Karte eine Regel. Der vierte König trinkt den Becher.',
+    rules: () => [
+      'Stellt einen <b>leeren Becher</b> in die Mitte. Das Handy geht reihum, jeder zieht eine Karte.',
+      'Jede Karte hat eine <b>Regel</b> – sie steht unter der Karte. Ass = Wasserfall, 3 = Ich, 7 = Himmel, Bube = Regel …',
+      'Bei jedem <b>König</b> kippt der Zieher etwas in den Becher. Wer den <b>vierten König</b> zieht, <b>trinkt den Becher aus</b>.',
+      '52 Karten pro Deck, danach wird neu gemischt.',
+    ],
+    play(body) {
+      let deck = newDeck(), kings = 0, n = 0;
+      function next() {
+        if (!deck.length) { deck = newDeck(); kings = 0; toast('Neues Deck gemischt'); }
+        const c = deck.pop(); n++;
+        let [title, txt] = ROF[c.r]; txt = txt();
+        if (c.r === 13) { kings++; if (kings === 4) { title = 'Vierter König!'; txt = 'Du trinkst den King’s Cup aus. Komplett. Danach neuer Becher.'; vib([200, 100, 400]); } }
+        body.innerHTML = `<div class="stats"><span class="stat">${deck.length} Karten übrig</span><span class="stat">👑 ${kings}/4</span></div>` +
+          tapCard(body, `${cardHTML(c, 'flip')}<div class="rule-title pop">${title}</div><div class="rule-text">${txt}</div>`, 'Tippen = nächste Karte · Handy weitergeben');
+        if (kings === 4) kings = 0;
+      }
+      body.onclick = next; next();
+    },
+  });
+
+  // 6 ---------- Busfahrer ----------
+  GAMES.push({
+    id: 'bus', name: 'Busfahrer', em: '🚌', c: ['#2bb3ff', '#3b2aa8'], min: 1, mode: 'Handy rumgeben',
+    sub: 'Vier Fragen richtig – sonst von vorn. Und trinken.',
+    rules: () => [
+      'Reihum fährt jeder einmal <b>Bus</b>. Wer dran ist, beantwortet vier Fragen zu vier Karten:',
+      '<b>1.</b> Rot oder Schwarz? <b>2.</b> Höher oder tiefer als Karte 1? <b>3.</b> Zwischen Karte 1 und 2 oder außerhalb? <b>4.</b> Welches Zeichen?',
+      `<b>Falsch</b> = trinken (Frage 1: ${sips(1)}, Frage 2: ${sips(2)}, Frage 3: ${sips(3)}, Frage 4: ${sips(4)}) und <b>wieder von vorn</b>.`,
+      'Gleiche Zahl zählt immer als falsch. Ass ist die höchste Karte. Erst wer alle vier schafft, steigt aus.',
+    ],
+    play(body) {
+      let pi = rnd(players.length), deck = newDeck(), cards = [], stage = 0, total = 0;
+      const Q = ['Rot oder Schwarz?', 'Höher oder tiefer?', 'Dazwischen oder außerhalb?', 'Welches Zeichen?'];
+      const draw = () => { if (deck.length < 5) deck = newDeck(); return deck.pop(); };
+      function render(flipIdx) {
+        const p = players[pi] || 'Du';
+        const slots = [0, 1, 2, 3].map(k => cardHTML(cards[k], 'sm' + (k === flipIdx ? ' flip' : ''))).join('');
+        let btns = '';
+        if (stage === 0) btns = `<div class="btns"><button class="gb red" data-v="r">Rot</button><button class="gb" data-v="b">Schwarz</button></div>`;
+        if (stage === 1) btns = `<div class="btns"><button class="gb" data-v="h">Höher ▲</button><button class="gb" data-v="t">Tiefer ▼</button></div>`;
+        if (stage === 2) btns = `<div class="btns"><button class="gb" data-v="i">Dazwischen</button><button class="gb" data-v="o">Außerhalb</button></div>`;
+        if (stage === 3) btns = `<div class="btns four">${SUITS.map(s => `<button class="gb suit ${isRed(s) ? 'red' : ''}" data-v="${s}">${s}</button>`).join('')}</div>`;
+        body.innerHTML = `<div class="stats"><span class="stat">Fahrer: ${esc(p)}</span><span class="stat">getrunken: ${total}</span></div>
+          <div class="tapzone" style="cursor:default"><div class="slots">${slots}</div>
+          <div class="q">${Q[stage]}</div><div class="qsub">Frage ${stage + 1} von 4 · Falsch = ${sips(stage + 1)}</div></div>${btns}`;
+        body.querySelectorAll('[data-v]').forEach(b => b.onclick = () => answer(b.dataset.v));
+      }
+      function answer(v) {
+        const c = draw(); cards[stage] = c; let ok;
+        if (stage === 0) ok = (v === 'r') === isRed(c.s);
+        if (stage === 1) ok = v === 'h' ? c.r > cards[0].r : c.r < cards[0].r;
+        if (stage === 2) { const lo = Math.min(cards[0].r, cards[1].r), hi = Math.max(cards[0].r, cards[1].r); ok = v === 'i' ? c.r > lo && c.r < hi : c.r < lo || c.r > hi; }
+        if (stage === 3) ok = c.s === v;
+        const st = stage; render(st);
+        body.querySelectorAll('[data-v]').forEach(b => b.disabled = true);
+        setTimeout(() => {
+          if (ok) {
+            stage++;
+            if (stage === 4) { vib([100, 60, 100]); overlay(body, 'good', '🎉', 'Ausgestiegen!', `${esc(players[pi])} ist durch – mit ${total} Schlücken.`, players.length > 1 ? 'Nächster Fahrer' : 'Nochmal', nextPlayer); }
+            else render();
+          } else {
+            const k = n2(st + 1); total += k; vib(300);
+            overlay(body, 'bad', '🍺', 'Falsch!', `${esc(players[pi])} trinkt <b>${sipTxt(k)}</b>.<br>Zurück auf Anfang.`, 'Getrunken – nochmal', () => { cards = []; stage = 0; render(); });
+          }
+        }, 650);
+      }
+      function nextPlayer() { pi = (pi + 1) % players.length; cards = []; stage = 0; total = 0; render(); }
+      render();
+    },
+  });
+
+  // 7 ---------- Pferderennen ----------
+  GAMES.push({
+    id: 'pferde', name: 'Pferderennen', em: '🏇', c: ['#3ccf4e', '#0b7a5c'], min: 2, mode: 'Einer liest vor',
+    sub: 'Wettet Schlücke auf ein Ass. Gewinner verteilen das Doppelte.',
+    rules: () => [
+      'Jeder setzt auf ein <b>Pferd</b> (♥ ♦ ♣ ♠) und eine Zahl <b>Schlücke</b> (1–10). Mehrere dürfen aufs gleiche Pferd.',
+      'Die App zieht Karten: Das Pferd mit dem gezogenen Zeichen läuft <b>ein Feld vor</b>.',
+      'Haben alle Pferde eine Reihe passiert, wird die <b>Seitenkarte</b> der Reihe aufgedeckt – das Pferd mit diesem Zeichen muss <b>ein Feld zurück</b>.',
+      'Wer aufs Siegerpferd gesetzt hat, <b>verteilt das Doppelte</b> seines Einsatzes. Alle anderen <b>trinken ihren Einsatz</b>.',
+    ],
+    play(body) {
+      const bets = players.map(() => ({ s: null, a: 3 }));
+      let timer = null;
+      function setup() {
+        body.innerHTML = `<div class="q" style="margin:4px 0 12px">Wetten platzieren</div><div class="scroll">${players.map((p, k) => `<div class="bet">
+          <span class="n">${esc(p)}</span>${SUITS.map(s => `<button class="s ${bets[k].s === s ? 'on' : ''} ${isRed(s) ? 'r' : ''}" data-k="${k}" data-s="${s}">${s}</button>`).join('')}
+          <span class="amt"><button data-k="${k}" data-d="-1">−</button><b>${bets[k].a}</b><button data-k="${k}" data-d="1">+</button></span></div>`).join('')}</div>
+          <div class="btns one"><button class="gb gold" data-go ${bets.every(b => b.s) ? '' : 'disabled'}>Rennen starten</button></div>`;
+        body.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { bets[+b.dataset.k].s = b.dataset.s; setup(); });
+        body.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const x = bets[+b.dataset.k]; x.a = Math.min(10, Math.max(1, x.a + +b.dataset.d)); setup(); });
+        $('[data-go]', body).onclick = race;
+      }
+      function race() {
+        let deck = newDeck().filter(c => c.r !== 14);
+        const side = deck.splice(0, 7), open = [false, false, false, false, false, false, false];
+        const pos = { '♥': 0, '♦': 0, '♣': 0, '♠': 0 };
+        let last = null, event = '', done = false, auto = false;
+        function draw() {
+          if (done) return;
+          if (!deck.length) deck = shuffle(newDeck().filter(c => c.r !== 14));
+          last = deck.pop(); pos[last.s]++; event = `${last.s} läuft vor`;
+          // Seitenkarten aufdecken, sobald alle Pferde die Reihe passiert haben
+          for (let k = 0; k < 7; k++) {
+            if (!open[k] && Object.values(pos).every(v => v >= k + 1)) {
+              open[k] = true; const sc = side[k]; if (pos[sc.s] > 0 && pos[sc.s] < 8) pos[sc.s]--; event = `Seitenkarte ${sc.s}: ${sc.s} muss zurück!`; vib(80);
+            }
+          }
+          const win = SUITS.find(s => pos[s] >= 8);
+          render();
+          if (win) { done = true; stopAuto(); setTimeout(() => finish(win), 900); }
+        }
+        function render() {
+          const lanes = SUITS.map(s => `<div class="lane">${Array.from({ length: 9 }, (_, k) => k === pos[s] ? `<div class="cell"><div class="horse ${isRed(s) ? 'red' : 'blk'}">${s}</div></div>` : `<div class="cell ${k === 8 ? 'fin' : ''}"></div>`).join('')}</div>`).join('');
+          const sideRow = `<div class="lane side"><div class="cell"></div>${side.map((c, k) => `<div class="cell"><div class="mini ${open[k] ? 'open ' + (isRed(c.s) ? 'red' : '') : 'back'}">${open[k] ? c.s : ''}</div></div>`).join('')}<div class="cell"></div></div>`;
+          body.innerHTML = `<div class="track">${sideRow}${lanes}</div>
+            <div class="drawn">${last ? cardHTML(last, 'flip') : ''}<div class="event">${event || 'Bereit? Erste Karte ziehen!'}</div></div>
+            <div class="btns"><button class="gb gold" data-d ${done ? 'disabled' : ''}>Karte ziehen</button><button class="gb dark" data-auto>${auto ? 'Stopp' : 'Automatisch'}</button></div>`;
+          $('[data-d]', body).onclick = draw;
+          $('[data-auto]', body).onclick = () => { if (auto) stopAuto(); else { auto = true; timer = setInterval(draw, 1100); draw(); } render(); };
+        }
+        function stopAuto() { auto = false; clearInterval(timer); timer = null; }
+        render();
+      }
+      function finish(win) {
+        const rows = players.map((p, k) => {
+          const w = bets[k].s === win;
+          return `<div class="rrow ${w ? 'win' : ''}"><span>${esc(p)} ${bets[k].s}</span><span>${w ? 'verteilt ' + sipTxt(bets[k].a * 2) : 'trinkt ' + sipTxt(bets[k].a)}</span></div>`;
+        }).join('');
+        body.innerHTML = `<div class="tapzone" style="cursor:default"><div class="em" style="font-size:70px">🏆</div><div class="q">${win} gewinnt!</div>
+          <div class="rlist">${rows}</div></div><div class="btns one"><button class="gb gold" data-again>Neues Rennen</button></div>`;
+        vib([150, 80, 150]);
+        $('[data-again]', body).onclick = setup;
+      }
+      setup();
+      return () => clearInterval(timer);
+    },
+  });
+
+  // 8 ---------- Bombe ----------
+  GAMES.push({
+    id: 'bombe', name: 'Bombe', em: '💣', c: ['#ff4b2b', '#2b1055'], min: 0, mode: 'Handy rumgeben',
+    sub: 'Begriff sagen, Handy weitergeben. Wer sie hält, wenn sie hochgeht …',
+    rules: () => [
+      'Die App zeigt eine <b>Kategorie</b>, z. B. „Biermarken“. Dann wird die Bombe scharf gemacht.',
+      'Wer das Handy hat, nennt <b>einen passenden Begriff</b> und gibt das Handy schnell an den Nächsten weiter.',
+      'Wiederholungen oder Quatsch zählen nicht – dann muss man nochmal. Die Bombe tickt <b>20 bis 60 Sekunden</b>, keiner weiß wie lange.',
+      `Wer das Handy hält, wenn es <b>BOOM</b> macht, trinkt einen <b>Shot</b> oder ${sips(5)} – die App entscheidet.`,
+    ],
+    play(body) {
+      const draw = bag(BOMBE); let t1 = null, t2 = null;
+      function ready() {
+        const cat = draw();
+        body.innerHTML = tapCard(body, `<div class="pop"><span class="label">Kategorie</span><div class="ctext">${esc(cat)}</div><div class="bomb">💣</div></div>`, '') +
+          `<div class="btns"><button class="gb dark" data-new>Andere Kategorie</button><button class="gb gold" data-go>Scharf machen</button></div>`;
+        $('[data-new]', body).onclick = ready;
+        $('[data-go]', body).onclick = () => arm(cat);
+      }
+      function arm(cat) {
+        const total = 20000 + rnd(40000), t0 = Date.now();
+        body.innerHTML = tapCard(body, `<span class="label">Kategorie</span><div class="ctext">${esc(cat)}</div><div class="bomb tick">💣</div>`, 'Begriff sagen – weitergeben – schnell!');
+        beep(660, 0.08);
+        const tick = () => {
+          const left = total - (Date.now() - t0);
+          if (left <= 0) return explode();
+          beep(left < 5000 ? 1100 : 880, 0.05, 0.12);
+          t1 = setTimeout(tick, Math.max(140, Math.min(1000, left / 9)));
+        };
+        t1 = setTimeout(tick, 600);
+      }
+      function explode() {
+        boomSound(); vib([500, 100, 500]);
+        const shot = Math.random() < 0.5;
+        const d = document.createElement('div'); d.className = 'res bad boom';
+        d.innerHTML = `<div class="em" style="font-size:110px">💥</div><h2>BOOM!</h2><p>Wer das Handy hält, trinkt<br><b>${shot ? 'einen Shot' : sips(5)}</b>.</p><button class="gb">Nächste Runde</button>`;
+        body.appendChild(d);
+        $('button', d).onclick = () => { d.remove(); ready(); };
+      }
+      ready();
+      return () => { clearTimeout(t1); clearTimeout(t2); };
+    },
+  });
+
+  // 9 ---------- Mäxchen ----------
+  const CLAIMS = [31, 32, 41, 42, 43, 51, 52, 53, 54, 61, 62, 63, 64, 65, 11, 22, 33, 44, 55, 66, 21];
+  const rank = v => CLAIMS.indexOf(v);
+  const val = (a, b) => { const hi = Math.max(a, b), lo = Math.min(a, b); return hi * 10 + lo; };
+  const vName = v => v === 21 ? 'Mäxchen' : v % 11 === 0 ? `${v / 11}er-Pasch` : String(v);
+  const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+  const dieHTML = (n, roll) => `<div class="die ${roll ? 'roll' : ''}">${Array.from({ length: 9 }, (_, k) => `<i class="${PIPS[n].includes(k) ? 'on' : ''}"></i>`).join('')}</div>`;
+  GAMES.push({
+    id: 'maexchen', name: 'Mäxchen', em: '🎲', c: ['#b05cff', '#3d1a8f'], min: 2, mode: 'Handy rumgeben',
+    sub: 'Würfeln, bluffen, aufdecken. Wer lügt, trinkt.',
+    rules: () => [
+      'Wer dran ist, <b>würfelt heimlich</b>, schaut sich das Ergebnis an und wählt eine <b>Ansage</b> – die muss höher sein als die davor. Lügen ist erlaubt!',
+      'Reihenfolge (niedrig → hoch): 31, 32, 41 … 65, dann Päsche 11 … 66, ganz oben <b>Mäxchen (21)</b>. Die höhere Zahl steht immer vorne.',
+      'Der Nächste entscheidet: <b>Glauben</b> (dann selbst würfeln und höher ansagen) oder <b>Aufdecken</b>.',
+      `Beim Aufdecken verliert, wer falsch lag: der Lügner oder der Misstrauische. Verlierer trinkt ${sips(2)}. Geht es um <b>Mäxchen</b>, ${sips(4)}. Mäxchen glauben ohne Aufdecken: ${sips(2)}.`,
+    ],
+    play(body) {
+      let pi = rnd(players.length), claim = null, actual = null, dice = null;
+      const P = k => esc(players[(k + players.length) % players.length]);
+      function start(msg) {
+        claim = null; actual = null;
+        body.innerHTML = tapCard(body, `<div class="pop">${msg ? `<span class="label">${msg}</span>` : ''}<div class="ctext"><span class="name">${P(pi)}</span> fängt an</div><div class="cover">🎲</div></div>`, '') +
+          `<div class="btns one"><button class="gb gold" data-r>Würfeln</button></div>`;
+        $('[data-r]', body).onclick = roll;
+      }
+      function roll() {
+        dice = [1 + rnd(6), 1 + rnd(6)]; actual = val(dice[0], dice[1]); vib(60);
+        const minR = claim == null ? -1 : rank(claim);
+        body.innerHTML = `<div class="tapzone" style="cursor:default;justify-content:flex-start">
+          <span class="label">Nur ${P(pi)} schaut!</span><div class="dice">${dieHTML(dice[0], 1)}${dieHTML(dice[1], 1)}</div>
+          <div class="qsub" style="margin-bottom:8px">Du hast <b>${vName(actual)}</b>${claim != null ? ` · Vorher angesagt: <b>${vName(claim)}</b>` : ''}</div></div>
+          <div class="q" style="font-size:18px;margin-bottom:8px">Was sagst du an?</div>
+          <div class="claims">${CLAIMS.map(v => `<button data-c="${v}" class="${v === 21 ? 'mx' : ''}" ${rank(v) <= minR ? 'disabled' : ''}>${v === 21 ? 'Mäxchen' : v}</button>`).join('')}</div>`;
+        body.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { claim = +b.dataset.c; pass(); });
+      }
+      function pass() {
+        body.innerHTML = tapCard(body, `<div class="pop"><div class="cover">🤫</div><div class="ctext sm">Becher zu! Sag laut <b>„${vName(claim)}“</b> und gib das Handy an <span class="name">${P(pi + 1)}</span>.</div></div>`, '') +
+          `<div class="btns one"><button class="gb" data-n>Ich bin ${P(pi + 1)}</button></div>`;
+        $('[data-n]', body).onclick = decide;
+      }
+      function decide() {
+        const prev = pi; pi = (pi + 1) % players.length;
+        const mx = claim === 21;
+        body.innerHTML = tapCard(body, `<div class="pop"><span class="label">${P(prev)} sagt</span><div class="ctext" style="font-size:54px">${vName(claim)}</div><div class="cover">🎲</div><div class="csub">${P(pi)}, glaubst du das?</div></div>`, '') +
+          `<div class="btns"><button class="gb gold" data-o>Aufdecken!</button><button class="gb" data-b>${mx ? `Glauben (${sips(2)})` : 'Glauben & würfeln'}</button></div>`;
+        $('[data-o]', body).onclick = () => reveal(prev);
+        $('[data-b]', body).onclick = () => {
+          if (mx) overlay(body, 'bad', '🍺', 'Mäxchen geglaubt', `${P(pi)} trinkt <b>${sips(2)}</b> und fängt neu an.`, 'Neue Runde', () => start('Neue Runde'));
+          else roll();
+        };
+      }
+      function reveal(prev) {
+        const honest = rank(actual) >= rank(claim);
+        const loser = honest ? pi : prev; const mx = claim === 21 || actual === 21;
+        body.innerHTML = tapCard(body, `<span class="label">Aufgedeckt</span><div class="dice">${dieHTML(dice[0], 1)}${dieHTML(dice[1], 1)}</div><div class="q">${vName(actual)}</div>`, '');
+        setTimeout(() => {
+          vib(250);
+          overlay(body, 'bad', honest ? '😇' : '🤥', honest ? 'Stimmt!' : 'Gelogen!',
+            `Angesagt: ${vName(claim)}, gewürfelt: ${vName(actual)}.<br><span class="name">${P(loser)}</span> trinkt <b>${sips(mx ? 4 : 2)}</b>.`,
+            'Neue Runde', () => { pi = loser; start(`${P(loser)} hat verloren`); });
+        }, 900);
+      }
+      start();
+    },
+  });
+
+  // 10 ---------- Höher oder Tiefer ----------
+  GAMES.push({
+    id: 'hot', name: 'Höher oder Tiefer', em: '📈', c: ['#ff9a3c', '#b8235a'], min: 2, mode: 'Handy rumgeben',
+    sub: 'Der Stapel wächst – wer falsch liegt, trinkt ihn.',
+    rules: () => [
+      'Eine Karte liegt offen. Wer dran ist, tippt: <b>Höher</b> oder <b>Tiefer</b>?',
+      'Richtig: Der <b>Stapel wächst</b> um 1 und das Handy geht an den Nächsten.',
+      `Falsch: Du trinkst <b>so viele Schlücke, wie der Stapel hoch ist</b> (bei „Hart“ ×1,5). Danach fängt der Stapel bei 1 an.`,
+      `Gleiche Karte: Glück gehabt – <b>alle anderen</b> trinken ${sips(2)}. Ass ist hoch.`,
+    ],
+    play(body) {
+      let deck = newDeck(), card = deck.pop(), pile = 1, pi = rnd(players.length), best = 0;
+      const draw = () => { if (!deck.length) deck = newDeck(); return deck.pop(); };
+      function render(flip) {
+        body.innerHTML = `<div class="stats"><span class="stat">Stapel: ${pile}</span><span class="stat">Rekord: ${best}</span></div>
+          <div class="tapzone" style="cursor:default"><span class="label">${esc(players[pi])} ist dran</span>${cardHTML(card, flip ? 'flip' : '')}
+          <div class="csub">Falsch = <b>${sips(pile)}</b></div></div>
+          <div class="btns"><button class="gb" data-h>Höher ▲</button><button class="gb" data-t>Tiefer ▼</button></div>`;
+        $('[data-h]', body).onclick = () => guess(true);
+        $('[data-t]', body).onclick = () => guess(false);
+      }
+      function guess(up) {
+        const c = draw(), old = card; card = c;
+        const p = esc(players[pi]);
+        render(true); body.querySelectorAll('.gb').forEach(b => b.disabled = true);
+        setTimeout(() => {
+          if (c.r === old.r) { overlay(body, 'neutral', '🍀', 'Gleich!', `Alle außer ${p} trinken <b>${sips(2)}</b>.`, 'Weiter', () => { pi = (pi + 1) % players.length; render(); }); return; }
+          if ((c.r > old.r) === up) { pile++; best = Math.max(best, pile); pi = (pi + 1) % players.length; vib(40); toast(`Richtig! Weiter an ${esc(players[pi])}`); render(); }
+          else { const k = sips(pile); vib(300); overlay(body, 'bad', '🍺', 'Falsch!', `${p} trinkt <b>${k}</b>.<br>Stapel zurück auf 1.`, 'Getrunken', () => { pile = 1; pi = (pi + 1) % players.length; render(); }); }
+        }, 550);
+      }
+      render();
+    },
+  });
+
+  // ---------- Start ----------
+  function nativeSetup() {
+    if (!NATIVE) return;
+    try {
+      if (PL.StatusBar) {
+        PL.StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
+        PL.StatusBar.setBackgroundColor({ color: '#120c2b' }).catch(() => {});
+        PL.StatusBar.setStyle({ style: 'DARK' }).catch(() => {});
+      }
+    } catch (e) { /* egal */ }
+    if (PL.App) PL.App.addListener('backButton', () => {
+      if (modalOpen) return closeModal();
+      if (screen === 'game') return quitGame();
+      if (screen !== 'home') return renderHome();
+      PL.App.exitApp();
+    });
+  }
+  nativeSetup();
+  renderHome();
+  if (!store.get('seen18', false)) {
+    sheet(`<div class="sheet-hero"><span class="em">🔞</span><div><h2>Nur ab 18</h2><small>Kurz vorab</small></div></div>
+      <div class="sheet-body"><ol><li>Pegel ist ein Trinkspiel für Erwachsene. Fragen und Aufgaben sind teilweise <b>spicy</b>.</li>
+      <li>Jeder darf jederzeit aussteigen oder Wasser trinken. Danach fährt keiner mehr Auto.</li></ol>
+      <button class="big" data-close>Ich bin 18+ – los</button></div>`, ['#ff5fa2', '#7c5cff']);
+    store.set('seen18', true);
+  }
+})();
