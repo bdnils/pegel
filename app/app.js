@@ -1,7 +1,7 @@
 /* Pegel – Trinkspiele zum Vorglühen */
 'use strict';
 (function () {
-  const VERSION = '1.6.0';
+  const VERSION = '1.7.0';
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -215,8 +215,27 @@
   }
   function quitGame() { if (cur) { try { cur.stop(); } catch (e) { /* egal */ } cur = null; } renderHome(); }
 
+  /** Kartenstapel mit Blättern: tippen/nach links wischen = weiter, links tippen/nach rechts wischen = zurück */
+  function deckNav(body, gen) {
+    const hist = []; let pos = -1, x0 = null, y0 = 0;
+    function show(dir) {
+      body.innerHTML = hist[pos];
+      const z = $('.tapzone', body); if (z) z.classList.add(dir < 0 ? 'in-l' : 'in-r');
+      if (pos < hist.length - 1 || pos > 0) body.insertAdjacentHTML('beforeend', `<div class="navhint">${pos > 0 ? '‹ zurück' : ''}<span>${pos < hist.length - 1 ? 'vor ›' : ''}</span></div>`);
+    }
+    function fwd() { if (pos < hist.length - 1) pos++; else { hist.push(gen()); pos++; if (hist.length > 80) { hist.shift(); pos--; } } show(1); }
+    function back() { if (pos > 0) { pos--; show(-1); vib(15); } }
+    body.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; });
+    body.addEventListener('pointerup', e => {
+      if (x0 == null || e.target.closest('button')) { x0 = null; return; }
+      const dx = e.clientX - x0, dy = e.clientY - y0; const xs = x0; x0 = null;
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) return dx < 0 ? fwd() : back();
+      if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return xs < body.getBoundingClientRect().width * 0.25 ? back() : fwd();
+    });
+    fwd();
+  }
   // Helfer für Spiele
-  const tapCard = (body, inner, note = 'Tippen für die nächste Karte') =>
+  const tapCard = (body, inner, note = 'Tippen = weiter · links tippen oder wischen = zurück') =>
     `<div class="tapzone">${inner}</div>${note ? `<div class="tapnote">${note}</div>` : ''}`;
   function overlay(body, cls, em, title, text, btn, fn, btn2, fn2) {
     const d = document.createElement('div'); d.className = 'res ' + cls;
@@ -256,9 +275,9 @@
           if (c[0] === 'v') active.push({ end: fill(c[2], ctx), at: n + 6 + rnd(8) });
           if (c[0] === 's') vib(200);
         }
-        body.innerHTML = `<div class="count">Karte ${n}</div>` + tapCard(body, `<div class="pop"><span class="label ${cls}">${label}</span><div class="ctext">${text}</div></div>`);
+        return `<div class="count">Karte ${n}</div>` + tapCard(body, `<div class="pop"><span class="label ${cls}">${label}</span><div class="ctext">${text}</div></div>`);
       }
-      body.onclick = next; next();
+      deckNav(body, next);
     },
   });
 
@@ -276,11 +295,11 @@
       const draw = bag(NIE); let n = 0;
       function next() {
         n++; const dbl = n > 3 && Math.random() < 0.14;
-        body.innerHTML = `<div class="count">Karte ${n}</div>` + tapCard(body, `<div class="pop">${dbl ? '<span class="label shot">Doppelt</span>' : ''}
+        return `<div class="count">Karte ${n}</div>` + tapCard(body, `<div class="pop">${dbl ? '<span class="label shot">Doppelt</span>' : ''}
           <div class="pre">Ich hab noch nie …</div><div class="ctext">${esc(draw())}.</div>
           <div class="csub">Wer schon: <b>${sips(dbl ? 4 : 2)}</b></div></div>`);
       }
-      body.onclick = next; next();
+      deckNav(body, next);
     },
   });
 
@@ -298,11 +317,11 @@
       const draw = bag(WWE); let n = 0;
       function next() {
         n++; const dbl = n > 3 && Math.random() < 0.14;
-        body.innerHTML = `<div class="count">Frage ${n}</div>` + tapCard(body, `<div class="pop">${dbl ? '<span class="label shot">Doppelt</span>' : ''}
+        return `<div class="count">Frage ${n}</div>` + tapCard(body, `<div class="pop">${dbl ? '<span class="label shot">Doppelt</span>' : ''}
           <div class="pre">Wer würde eher …</div><div class="ctext">${esc(draw())}?</div>
           <div class="csub">3 – 2 – 1 – zeigen!<br>Pro Finger auf dich: <b>${sips(dbl ? 2 : 1)}</b></div></div>`);
       }
-      body.onclick = next; next();
+      deckNav(body, next);
     },
   });
 
@@ -372,11 +391,12 @@
         const c = deck.pop(); n++;
         let [title, txt] = ROF[c.r]; txt = txt();
         if (c.r === 13) { kings++; if (kings === 4) { title = 'Vierter König!'; txt = 'Du trinkst den King’s Cup aus. Komplett. Danach neuer Becher.'; vib([200, 100, 400]); } }
-        body.innerHTML = `<div class="stats"><span class="stat">${deck.length} Karten übrig</span><span class="stat">👑 ${kings}/4</span></div>` +
+        const html = `<div class="stats"><span class="stat">${deck.length} Karten übrig</span><span class="stat">👑 ${kings}/4</span></div>` +
           tapCard(body, `${cardHTML(c, 'flip')}<div class="rule-title pop">${title}</div><div class="rule-text">${txt}</div>`, 'Tippen = nächste Karte · Handy weitergeben');
         if (kings === 4) kings = 0;
+        return html;
       }
-      body.onclick = next; next();
+      deckNav(body, next);
     },
   });
 

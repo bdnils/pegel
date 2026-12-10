@@ -10,7 +10,7 @@ Ablauf pro Runde: 1 Punkt umsetzen → Klick-Test (app/_test.html) + Screenshot 
 - [x] Neues Spiel: Saufpyramide (v1.5.0)
 - [x] Mehr Inhalte (Runde 6: Vorglühen 175, Nie 152, WWE 126, WoP 70/67, Bombe 106)
 - [x] Schluck-Zähler „Pegel-Stand“ (v1.6.0): automatisch in Spielen mit klarem Verlierer, manuell per 🍺-Knopf, Podium auf Startseite
-- [ ] Wischen statt nur tippen; Zurück-Karte
+- [x] Wischen + Zurückblättern in Vorglühen, Nie, WWE, Ring of Fire (v1.7.0, noch nicht als APK)
 - [ ] Startbildschirm-Animation, Kachel-Illustrationen statt nur Emoji
 - [ ] Vorglühen: Spieler-gezielte Karten gleichmäßiger verteilen (keiner wird vergessen)
 - [ ] Einstellungen: Spicy an/aus, Shots an/aus

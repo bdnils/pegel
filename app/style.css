@@ -238,3 +238,11 @@ input { font: inherit; }
 .tbar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd23f, #ff5fa2); border-radius: 3px; }
 .trow button { width: 42px; height: 40px; border-radius: 12px; background: rgba(255,255,255,.12); font-weight: 900; font-size: 15px; flex: none; }
 .trow button:active { background: #ffd23f; color: #241a00; }
+
+/* Blättern */
+.gbody { touch-action: pan-y; }
+.in-r { animation: inr .28s cubic-bezier(.2,.9,.3,1); }
+.in-l { animation: inl .28s cubic-bezier(.2,.9,.3,1); }
+@keyframes inr { from { transform: translateX(40px); opacity: 0; } }
+@keyframes inl { from { transform: translateX(-40px); opacity: 0; } }
+.navhint { position: absolute; left: 20px; right: 20px; bottom: 46px; display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; opacity: .55; pointer-events: none; }
