@@ -8,7 +8,7 @@ Ablauf pro Runde: 1 Punkt umsetzen → Klick-Test (app/_test.html) + Screenshot 
 - [x] Neues Spiel: Paranoia (v1.3.0)
 - [x] Neues Spiel: Reaktionsduell (v1.4.0)
 - [x] Neues Spiel: Saufpyramide (v1.5.0)
-- [ ] Mehr Inhalte: Vorglühen +60, Ich hab noch nie +60, Wer würde eher +50, WoP +40/+40, Bombe +40
+- [x] Mehr Inhalte (Runde 6: Vorglühen 175, Nie 152, WWE 126, WoP 70/67, Bombe 106)
 - [ ] Schluck-Zähler/Statistik pro Spieler am Ende („Wer hat am meisten getrunken“)
 - [ ] Wischen statt nur tippen; Zurück-Karte
 - [ ] Startbildschirm-Animation, Kachel-Illustrationen statt nur Emoji
