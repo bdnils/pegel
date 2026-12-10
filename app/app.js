@@ -1,7 +1,7 @@
 /* Pegel – Trinkspiele zum Vorglühen */
 'use strict';
 (function () {
-  const VERSION = '1.10.0';
+  const VERSION = '1.11.0';
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1036,6 +1036,47 @@
       }
       ready();
       return () => { clearTimeout(t1); clearTimeout(t2); };
+    },
+  });
+
+  // 18 ---------- Saufroulette ----------
+  GAMES.push({
+    id: 'roulette', name: 'Saufroulette', em: '💀', c: ['#434343', '#c31432'], min: 2, mode: 'Handy rumgeben',
+    sub: '8 Becher, einer ist geladen. Der Pott wächst mit jedem Zug.',
+    rules: () => [
+      'Auf dem Tisch stehen <b>8 Becher</b>. Einer ist <b>geladen 💀</b>, einer ist <b>golden ⭐</b>, der Rest ist leer.',
+      `Reihum tippt jeder einen Becher an. Leerer Becher: Glück gehabt – aber der <b>Pott wächst</b> um ${sips(1)}.`,
+      '<b>Geladen:</b> Du trinkst einen <b>Shot</b> plus den ganzen Pott. Dann neue Runde.',
+      '<b>Golden:</b> Du <b>verteilst</b> den ganzen Pott, der Pott geht auf null. Gespielt wird weiter.',
+    ],
+    play(body) {
+      let cups, pot, pi = rnd(players.length);
+      function round() { cups = shuffle(['💀', '⭐', '', '', '', '', '', '']).map(t => ({ t, open: false })); pot = 0; render(); }
+      function render(flip) {
+        body.innerHTML = `<div class="stats"><span class="stat"><span class="name">${esc(players[pi])}</span> ist dran</span><span class="stat">🍺 Pott: ${sipTxt(n2(1) * pot)}</span></div>
+          <div class="tapzone" style="cursor:default"><div class="cups">${cups.map((c, i) => `<button class="cup ${c.open ? 'open' : ''} ${c.open && c.t === '💀' ? 'dead' : ''} ${c.open && c.t === '⭐' ? 'gold' : ''} ${i === flip ? 'flip' : ''}" data-c="${i}" ${c.open ? 'disabled' : ''}>${c.open ? (c.t || '✓') : '🥤'}</button>`).join('')}</div>
+          <div class="qsub" style="margin-top:18px">Tipp einen Becher an …</div></div>`;
+        body.querySelectorAll('[data-c]').forEach(b => b.onclick = () => pick(+b.dataset.c));
+      }
+      function pick(i) {
+        const c = cups[i]; c.open = true; const p = players[pi]; const potS = n2(1) * pot;
+        render(i);
+        setTimeout(() => {
+          if (c.t === '💀') {
+            boomSound(); vib([300, 100, 300]); addShot(p); if (potS) addSips(p, potS);
+            overlay(body, 'bad', '💀', 'Geladen!', `<span class="name">${esc(p)}</span> trinkt einen <b>Shot</b>${potS ? ` plus den Pott: <b>${sipTxt(potS)}</b>` : ''}.`, 'Neue Runde', () => { pi = (pi + 1) % players.length; round(); });
+          } else if (c.t === '⭐') {
+            vib([80, 50, 80]); beep(1500, 0.2, 0.15, 'sine');
+            overlay(body, 'good', '⭐', 'Goldener Becher!', potS ? `<span class="name">${esc(p)}</span> verteilt den Pott: <b>${sipTxt(potS)}</b>.` : `Der Pott ist noch leer – ${esc(p)} verteilt trotzdem <b>${sips(2)}</b>.`, 'Weiter', () => { pot = 0; pi = (pi + 1) % players.length; render(); });
+          } else {
+            pot++; vib(30); beep(900, 0.05);
+            const left = cups.filter(x => !x.open).length;
+            toast(`Puh! Leer. Pott jetzt ${sipTxt(n2(1) * pot)}${left <= 3 ? ' – es wird eng 😬' : ''}`);
+            pi = (pi + 1) % players.length; render();
+          }
+        }, 450);
+      }
+      round();
     },
   });
 

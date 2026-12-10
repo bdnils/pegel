@@ -18,7 +18,7 @@ Ablauf pro Runde: 1 Punkt umsetzen → Klick-Test (app/_test.html) + Screenshot 
 ## Neue Ideen (Runde 10)
 - [x] Neues Spiel: Schätzfragen (v1.9.0)
 - [x] Neues Spiel: Wer bin ich? (v1.10.0)
-- [ ] Neues Spiel: Saufroulette (6 Becher, einer ist „geladen“ – reihum tippen)
+- [x] Neues Spiel: Saufroulette (8 Becher, Pott, goldener Becher)
 - [ ] Neues Spiel: Daumenkino/Kategorie-Countdown (Timer, so viele Begriffe wie möglich)
 - [ ] Vorglühen: „Endboss“-Karten alle ~25 Karten (große Gruppenaufgabe)
 - [ ] Haptik/Sound-Schalter in den Einstellungen

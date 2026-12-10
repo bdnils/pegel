@@ -285,3 +285,10 @@ input { font: inherit; }
 .stirn .sscore { position: absolute; top: 26px; left: 0; right: 0; text-align: center; font-weight: 900; font-size: 18px; z-index: 2; pointer-events: none; white-space: pre; }
 .stirn.flash-ok { animation: fok .35s; } .stirn.flash-no { animation: fno .35s; }
 @keyframes fok { from { background: rgba(31,191,91,.9); } } @keyframes fno { from { background: rgba(215,38,61,.9); } }
+
+/* Saufroulette */
+.cups { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; width: 100%; max-width: 380px; }
+.cup { aspect-ratio: .8; border-radius: 18px 18px 26px 26px; background: rgba(255,255,255,.14); font-size: 38px; display: grid; place-items: center; box-shadow: 0 8px 0 rgba(0,0,0,.25); transition: transform .1s; }
+.cup:active { transform: translateY(4px); box-shadow: 0 4px 0 rgba(0,0,0,.25); }
+.cup.open { background: rgba(0,0,0,.25); box-shadow: none; font-size: 30px; opacity: .6; }
+.cup.dead { background: #16161d; opacity: 1; font-size: 44px; } .cup.gold { background: #ffd23f; opacity: 1; font-size: 44px; }
