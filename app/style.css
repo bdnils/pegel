@@ -292,3 +292,12 @@ input { font: inherit; }
 .cup:active { transform: translateY(4px); box-shadow: 0 4px 0 rgba(0,0,0,.25); }
 .cup.open { background: rgba(0,0,0,.25); box-shadow: none; font-size: 30px; opacity: .6; }
 .cup.dead { background: #16161d; opacity: 1; font-size: 44px; } .cup.gold { background: #ffd23f; opacity: 1; font-size: 44px; }
+
+/* Endboss */
+.bossbg { position: absolute; inset: -80px 0 0; z-index: 0; background: radial-gradient(circle at 50% 45%, #6b0000 0%, #1a0000 60%, #000 100%); animation: bosspulse 1.6s ease-in-out infinite; pointer-events: none; }
+@keyframes bosspulse { 50% { filter: brightness(1.35); } }
+.gbody > .tapzone, .gbody > .tapnote { position: relative; z-index: 1; }
+.gbody > .count { z-index: 1; }
+.bossem { font-size: 84px; margin-bottom: 8px; animation: shake .5s ease-in-out 3; }
+@keyframes shake { 25% { transform: rotate(-10deg) scale(1.1); } 75% { transform: rotate(10deg) scale(1.1); } }
+.label.boss { background: linear-gradient(90deg, #ff3d00, #ffd23f); color: #2a0000; font-size: 16px; padding: 8px 18px; letter-spacing: 3px; }

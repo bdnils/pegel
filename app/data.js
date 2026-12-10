@@ -450,3 +450,22 @@ const STIRN_PROMIS = [
   'Albert Einstein', 'Napoleon', 'Julius Caesar', 'Kleopatra', 'Mahatma Gandhi', 'die Queen', 'Wladimir Putin', 'Barack Obama', 'Mark Zuckerberg', 'Steve Jobs',
 ];
 const STIRN = STIRN_PROMIS.concat(SPION);
+
+/* ---------- Vorglühen: Endboss-Karten (ca. alle 20–30 Karten) ---------- */
+const ENDBOSS = [
+  'Alle exen ihr Glas. Der Letzte trinkt zusätzlich einen Shot.',
+  'Shot-Runde für alle! Wer am meisten das Gesicht verzieht, trinkt noch {2}.',
+  'Bodycount-Runde: Jeder sagt ehrlich seine Zahl. Der Höchste verteilt {6}, der Niedrigste trinkt {4}.',
+  'Jeder erzählt reihum sein peinlichstes Erlebnis mit einer Frau. Die Runde kürt das schlimmste – der verteilt {6}, alle anderen trinken {3}.',
+  'Alle stehen auf und trinken {4}. Wer sich als Erster wieder setzt, trinkt nochmal {3}.',
+  'Shot, dann Wasserfall! Alle kippen einen Shot, danach Wasserfall – {p} fängt an.',
+  'Jeder schreibt einer Frau aus seinen Kontakten „Bist du noch wach?“. Wer sich weigert: Shot. Wer bis zur nächsten Endboss-Karte eine Antwort hat, verteilt {5}.',
+  'Armdrück-Turnier: Jeder gegen jeden. Pro verlorenem Duell {2}.',
+  'Gruppenfoto in die Story, Bildunterschrift schreibt {p}. Wer nicht mit drauf will: Shot.',
+  'Kategorie-Marathon: Biermarken, reihum, ohne Pause. Wer stockt oder wiederholt, trinkt einen Shot.',
+  'Jeder trinkt so viele Schlücke, wie er heute schon Getränke hatte – mindestens {3}.',
+  'Auf drei zeigen alle auf den größten Lauch der Runde. Wer die meisten Finger hat, exet sein Glas.',
+  'Bierkönig: Wer als Erster sein Glas leer hat, ist König und darf bis zur nächsten Endboss-Karte einmal pro Runde {2} verteilen. Der Letzte trinkt {4}.',
+  'Ehrlichkeitsrunde: Jeder sagt, wen aus der Runde er heute am wenigsten abfüllen will. Wer am häufigsten genannt wird, trinkt einen Shot.',
+  'Alle Handys in die Mitte. Wer in den nächsten 5 Karten zuerst zu seinem Handy greift, trinkt einen Shot.',
+];

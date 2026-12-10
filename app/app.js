@@ -285,11 +285,15 @@
       'Wer eine Aufgabe verweigert, trinkt das Doppelte. Endlos spielbar.',
     ],
     play(body) {
-      const draw = bag(VORGLUEHEN); let n = 0; const active = [];
+      const draw = bag(VORGLUEHEN), boss = bag(ENDBOSS); let n = 0, bossAt = 18 + rnd(8); const active = [];
       const LBL = { a: ['Aufgabe', ''], g: ['Alle', ''], d: ['Duell', ''], s: ['Shot', 'shot'], v: ['Neue Regel', 'rule'] };
       function next() {
         n++;
         let label, cls = '', text;
+        if (n >= bossAt) {
+          bossAt = n + 20 + rnd(10); vib([300, 100, 300, 100, 500]); boomSound();
+          return `<div class="count">Karte ${n}</div><div class="bossbg"></div>` + tapCard(body, `<div class="pop bosscard"><div class="bossem">👹</div><span class="label boss">Endboss</span><div class="ctext">${fill(boss(), pickPlayers())}</div></div>`);
+        }
         const ended = active.findIndex(v => v.at <= n);
         if (ended >= 0) { const v = active.splice(ended, 1)[0]; label = 'Regel vorbei'; cls = 'rule'; text = v.end; }
         else {

@@ -20,7 +20,7 @@ Ablauf pro Runde: 1 Punkt umsetzen → Klick-Test (app/_test.html) + Screenshot 
 - [x] Neues Spiel: Wer bin ich? (v1.10.0)
 - [x] Neues Spiel: Saufroulette (8 Becher, Pott, goldener Becher)
 - [ ] Neues Spiel: Daumenkino/Kategorie-Countdown (Timer, so viele Begriffe wie möglich)
-- [ ] Vorglühen: „Endboss“-Karten alle ~25 Karten (große Gruppenaufgabe)
+- [x] Vorglühen: Endboss-Karten alle 20–30 Karten (15 Stück)
 - [ ] Haptik/Sound-Schalter in den Einstellungen
 
 ## Erledigt
