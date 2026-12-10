@@ -16,26 +16,26 @@ def glass(size, pad_ratio):
     # Flüssigkeit mit Verlauf
     for y in range(int(lvl), int(bot)):
         t = (y - lvl) / (bot - lvl)
-        c = (255, int(210 - 120 * t), int(63 + 40 * t), 255)
+        c = (int(255 - 13 * t), int(197 - 29 * t), int(61 - 32 * t), 255)
         d.line([(xl(y), y), (xr(y), y)], fill=c)
     # Schaum
     fy = lvl
     r = w * 0.075
     for i in range(5):
         cx = xl(fy) + (xr(fy) - xl(fy)) * (0.1 + 0.2 * i)
-        d.ellipse([cx - r, fy - r, cx + r, fy + r], fill=(255, 255, 255, 255))
-    d.rectangle([xl(fy), fy, xr(fy), fy + r * 0.6], fill=(255, 255, 255, 255))
+        d.ellipse([cx - r, fy - r, cx + r, fy + r], fill=(255, 247, 234, 255))
+    d.rectangle([xl(fy), fy, xr(fy), fy + r * 0.6], fill=(255, 247, 234, 255))
     # Glasrand
     lw = int(w * 0.045)
-    d.line([(lt, top), (lb, bot), (rb, bot), (rt, top)], fill=(255, 255, 255, 255), width=lw, joint='curve')
+    d.line([(lt, top), (lb, bot), (rb, bot), (rt, top)], fill=(28, 26, 23, 255), width=int(lw * 1.4), joint='curve')
     # Pegel-Strich
-    d.line([(rt + w * 0.02, lvl - r * 1.6), (rt + w * 0.12, lvl - r * 1.6)], fill=(255, 95, 162, 255), width=lw)
+    d.line([(rt + w * 0.02, lvl - r * 1.6), (rt + w * 0.12, lvl - r * 1.6)], fill=(28, 26, 23, 255), width=lw)
     return im.resize((size, size), Image.LANCZOS)
 def bg(size, round_=False):
     im = Image.new('RGBA', (size, size)); d = ImageDraw.Draw(im)
     for y in range(size):
         t = y / size
-        d.line([(0, y), (size, y)], fill=(int(124 + (255 - 124) * t * .6), int(92 - 40 * t), int(255 - 120 * t), 255))
+        d.line([(0, y), (size, y)], fill=(214, 58, 43, 255))
     m = Image.new('L', (size, size), 0); md = ImageDraw.Draw(m)
     if round_: md.ellipse([0, 0, size - 1, size - 1], fill=255)
     else: md.rounded_rectangle([0, 0, size - 1, size - 1], radius=size * 0.22, fill=255)
@@ -52,5 +52,5 @@ os.makedirs(os.path.join(res, 'mipmap-anydpi-v26'), exist_ok=True)
 for n in ('ic_launcher.xml', 'ic_launcher_round.xml'):
     open(os.path.join(res, 'mipmap-anydpi-v26', n), 'w').write('<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@color/ic_launcher_background"/>\n    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n</adaptive-icon>\n')
 os.makedirs(os.path.join(res, 'values'), exist_ok=True)
-open(os.path.join(res, 'values', 'ic_launcher_background.xml'), 'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#9B3BD6</color>\n    <color name="pegel_bg">#120C2B</color>\n</resources>\n')
+open(os.path.join(res, 'values', 'ic_launcher_background.xml'), 'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#D63A2B</color>\n    <color name="pegel_bg">#F3EAD8</color>\n</resources>\n')
 b = bg(512); b.alpha_composite(glass(512, 0.14)); b.save(os.path.join(root, 'app', 'icon.png'))

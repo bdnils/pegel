@@ -1,7 +1,7 @@
 /* Pegel – Trinkspiele zum Vorglühen */
 'use strict';
 (function () {
-  const VERSION = '1.13.0';
+  const VERSION = '1.14.0';
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -49,6 +49,8 @@
 
   // ---------- Pegel-Stand (Schluck-Zähler) ----------
   let tally = store.get('tally', {});
+  let played = store.get('played', {});
+  let since = store.get('since', Date.now()); store.set('since', since);
   function addSips(name, k) { if (!name || !players.includes(name)) return; const t = tally[name] = tally[name] || { s: 0, sh: 0 }; t.s += k; store.set('tally', tally); }
   function addShot(name, k = 1) { if (!name || !players.includes(name)) return; const t = tally[name] = tally[name] || { s: 0, sh: 0 }; t.sh += k; store.set('tally', tally); }
   const score = n => { const t = tally[n] || { s: 0, sh: 0 }; return t.s + t.sh * 4; };
@@ -56,28 +58,107 @@
   function tallySheet(onClose) {
     const draw = () => {
       const r = ranking(), max = Math.max(1, ...r.map(x => x.x));
-      return `<div class="sheet-hero" style="--c1:#ffd23f;--c2:#ff8a00"><span class="em">🍺</span><div><h2 style="color:#2a1a00">Pegel-Stand</h2><small style="color:#3a2800">Tippen = eintragen · Shot zählt wie 4 Schlücke</small></div></div>
-        <div class="sheet-body"><div class="tally">${r.map((x, i) => `<div class="trow"><div class="tn"><b>${i === 0 && x.x > 0 ? '👑 ' : ''}${esc(x.n)}</b><span>${x.s} Schl. · ${x.sh} Shots</span><div class="tbar"><i style="width:${Math.round(x.x / max * 100)}%"></i></div></div>
+      return `<div class="sheet-hero ink" style="--c1:#FFC53D;--fg:#1C1A17">${icon('beer', 'hero-ic')}<div><small>Tippen = eintragen · Shot zählt wie 4 Schlücke</small><h2>Pegel-Stand</h2></div></div>
+        <div class="sheet-body"><div class="tally">${r.map((x, i) => `<div class="trow"><div class="tn"><b>${i === 0 && x.x > 0 ? '<span class="crown">1.</span> ' : ''}${esc(x.n)}</b><span>${x.s} Schl. · ${x.sh} ${x.sh === 1 ? 'Shot' : 'Shots'}</span><div class="tbar"><i style="width:${Math.round(x.x / max * 100)}%"></i></div></div>
           <button data-ts="${esc(x.n)}" data-k="1">+1</button><button data-ts="${esc(x.n)}" data-k="3">+3</button><button data-tsh="${esc(x.n)}">🥃</button></div>`).join('')}</div>
-        <button class="big" data-close>Fertig</button><button class="big" data-reset style="background:rgba(255,255,255,.08);color:#fff;margin-top:10px;font-size:15px">Zähler zurücksetzen</button></div>`;
+        <button class="big" data-bon>${icon('receipt')} Abend-Bilanz</button><button class="big ghost" data-close>Fertig</button><button class="big ghost sm" data-reset>Zähler zurücksetzen</button></div>`;
     };
     const m = sheet(draw(), ['#ffd23f', '#ff8a00']);
     const sh = $('.sheet', m);
     sh.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.bon != null) { bonSheet(); return; }
       if (b.dataset.ts) { addSips(b.dataset.ts, +b.dataset.k); vib(20); }
       else if (b.dataset.tsh) { addShot(b.dataset.tsh); vib(40); }
-      else if (b.dataset.reset != null) { if (b.dataset.sure) { tally = {}; store.set('tally', tally); } else { b.dataset.sure = 1; b.textContent = 'Wirklich zurücksetzen?'; return; } }
+      else if (b.dataset.reset != null) { if (b.dataset.sure) { tally = {}; played = {}; since = Date.now(); store.set('tally', tally); store.set('played', played); store.set('since', since); } else { b.dataset.sure = 1; b.textContent = 'Wirklich zurücksetzen?'; return; } }
       else return;
       const y = sh.scrollTop; sh.innerHTML = draw(); sh.scrollTop = y;
     };
     const old = modalOpen; modalOpen = () => { old(); onClose && onClose(); };
   }
 
+  // ---------- Abend-Bilanz als Kassenbon ----------
+  function bonData() {
+    const r = ranking(), tot = r.reduce((a, x) => a + x.s, 0), sh = r.reduce((a, x) => a + x.sh, 0);
+    const pg = Object.entries(played).sort((a, b) => b[1] - a[1]);
+    const top = pg.length ? GAMES.find(g => g.id === pg[0][0]) : null;
+    const awards = [];
+    if (r[0] && r[0].x > 0) awards.push(['Pegelkönig', r[0].n]);
+    const shotK = r.slice().sort((a, b) => b.sh - a.sh)[0]; if (shotK && shotK.sh > 0) awards.push(['Shot-Held', shotK.n]);
+    if (r.length > 1) awards.push(['Wasserträger', r[r.length - 1].n]);
+    const d = new Date(), pad = n => String(n).padStart(2, '0');
+    return { r, tot, sh, top, awards, games: pg.reduce((a, x) => a + x[1], 0),
+      date: `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+      beers: (tot / 20 + sh * 0.2).toFixed(1).replace('.', ','), no: String(1000 + (Math.floor(since / 1000) % 9000)) };
+  }
+  function bonHTML(b) {
+    const line = (l, rr) => `<div class="bl"><span>${l}</span><span>${rr}</span></div>`;
+    return `<div class="bon"><div class="bon-h"><b>PEGEL</b><span>Bar &amp; Spiele</span><span>Bon Nr. ${b.no} · ${b.date} · ${b.time}</span></div>
+      <div class="bon-sep"></div>
+      ${b.r.map(x => `<div class="bp"><b>${esc(x.n)}</b>${line(`${x.s} × Schluck`, '')}${x.sh ? line(`${x.sh} × Shot`, '') : ''}</div>`).join('')}
+      <div class="bon-sep"></div>
+      ${line('Schlücke gesamt', b.tot)}${line('Shots gesamt', b.sh)}${line('Spiele gespielt', b.games)}${b.top ? line('Meistgespielt', esc(b.top.name)) : ''}
+      <div class="bon-sum">${line('≈ BIER', b.beers)}</div>
+      <div class="bon-sep"></div>
+      ${b.awards.map(a => line(a[0], `<b>${esc(a[1])}</b>`)).join('')}
+      <div class="bon-bar"></div>
+      <div class="bon-f">Danke für euren Besuch!<br>Trinkt Wasser. Keiner fährt.</div></div>`;
+  }
+  function bonSheet() {
+    const b = bonData();
+    const m = sheet(`<div class="sheet-body bonwrap">${bonHTML(b)}
+      <button class="big" data-share>${icon('receipt')} Als Bild teilen</button><button class="big ghost" data-close>Schließen</button></div>`, ['#F3EAD8', '#1C1A17']);
+    $('[data-share]', m).onclick = () => shareBon(b);
+  }
+  async function bonCanvas(b) {
+    try { await Promise.all(['400 20px "Space Mono"', '700 20px "Space Mono"', '40px "Anton"'].map(f => document.fonts.load(f))); } catch (e) { /* egal */ }
+    const W = 720, rows = [];
+    const add = (t, l, r, h) => rows.push({ t, l, r, h });
+    add('title'); add('sub', 'Bar & Spiele'); add('sub', `Bon Nr. ${b.no} · ${b.date} · ${b.time}`); add('sep');
+    b.r.forEach(x => { add('name', x.n); add('line', `${x.s} × Schluck`); if (x.sh) add('line', `${x.sh} × Shot`); });
+    add('sep'); add('line', 'Schlücke gesamt', b.tot); add('line', 'Shots gesamt', b.sh); add('line', 'Spiele gespielt', b.games);
+    if (b.top) add('line', 'Meistgespielt', b.top.name);
+    add('big', '≈ BIER', b.beers); add('sep'); b.awards.forEach(a => add('award', a[0], a[1])); add('bar'); add('foot', 'Danke für euren Besuch!'); add('foot', 'Trinkt Wasser. Keiner fährt.');
+    const hOf = r => ({ title: 110, sub: 34, sep: 40, name: 48, line: 36, big: 64, award: 40, bar: 120, foot: 34 })[r.t];
+    const H = 80 + rows.reduce((a, r) => a + hOf(r), 0) + 60;
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    x.fillStyle = '#E9DFCB'; x.fillRect(0, 0, W, H);
+    const P = 60; x.fillStyle = '#FFFDF7'; x.beginPath(); x.moveTo(P, 30);
+    for (let i = 0; i <= 20; i++) x.lineTo(P + (W - 2 * P) * i / 20, 30 + (i % 2 ? 12 : 0));
+    x.lineTo(W - P, H - 30); for (let i = 20; i >= 0; i--) x.lineTo(P + (W - 2 * P) * i / 20, H - 30 - (i % 2 ? 12 : 0)); x.closePath(); x.fill();
+    let y = 80; const L = P + 40, Rr = W - P - 40; x.fillStyle = '#1C1A17'; x.textBaseline = 'alphabetic';
+    rows.forEach(r => {
+      const h = hOf(r);
+      if (r.t === 'title') { x.font = '92px "Anton", Impact, sans-serif'; x.textAlign = 'center'; x.fillText('PEGEL', W / 2, y + 86); }
+      else if (r.t === 'sub' || r.t === 'foot') { x.font = '400 22px "Space Mono", monospace'; x.textAlign = 'center'; x.fillText(r.l, W / 2, y + 24); }
+      else if (r.t === 'sep') { x.font = '400 22px "Space Mono", monospace'; x.textAlign = 'center'; x.fillText('- - - - - - - - - - - - - - - - - - -', W / 2, y + 26); }
+      else if (r.t === 'name') { x.font = '700 28px "Space Mono", monospace'; x.textAlign = 'left'; x.fillText(r.l.toUpperCase(), L, y + 36); }
+      else if (r.t === 'big') { x.font = '700 40px "Space Mono", monospace'; x.textAlign = 'left'; x.fillText(r.l, L, y + 48); x.textAlign = 'right'; x.fillText(String(r.r), Rr, y + 48); }
+      else if (r.t === 'bar') { let bx = L + 20; while (bx < Rr - 20) { const w = 2 + Math.floor(Math.random() * 6); x.fillRect(bx, y + 20, w, 80); bx += w + 3 + Math.floor(Math.random() * 5); } }
+      else { x.font = (r.t === 'award' ? '700 ' : '400 ') + '24px "Space Mono", monospace'; x.textAlign = 'left'; x.fillText(r.l, L + (r.t === 'line' && r.r == null ? 24 : 0), y + 28); if (r.r != null) { x.textAlign = 'right'; x.fillText(String(r.r), Rr, y + 28); } }
+      y += h;
+    });
+    x.save(); x.translate(W - 150, 118); x.rotate(-0.22); x.strokeStyle = '#D63A2B'; x.fillStyle = '#D63A2B'; x.lineWidth = 5;
+    x.strokeRect(-90, -38, 180, 70); x.font = '44px "Anton", Impact, sans-serif'; x.textAlign = 'center'; x.fillText('BEZAHLT', 0, 20); x.restore();
+    return c;
+  }
+  async function shareBon(b) {
+    const c = await bonCanvas(b), url = c.toDataURL('image/png'), name = `pegel-bilanz-${b.date.replace(/\./g, '-')}.png`;
+    try {
+      if (PL.Filesystem && PL.Share) {
+        const w = await PL.Filesystem.writeFile({ path: name, data: url.split(',')[1], directory: 'CACHE' });
+        await PL.Share.share({ title: 'Pegel – Abend-Bilanz', files: [w.uri] }); return;
+      }
+      const blob = await (await fetch(url)).blob(), file = new File([blob], name, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Pegel – Abend-Bilanz' }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); toast('Bild gespeichert');
+  }
+
   // ---------- Native Hülle ----------
   const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   const PL = {};
-  if (NATIVE) ['App', 'StatusBar'].forEach(n => {
+  if (NATIVE) ['App', 'StatusBar', 'Share', 'Filesystem'].forEach(n => {
     const C0 = window.Capacitor;
     if (C0.Plugins && C0.Plugins[n]) PL[n] = C0.Plugins[n];
     else if (C0.registerPlugin) { try { PL[n] = C0.registerPlugin(n); } catch (e) { /* fehlt */ } }
@@ -132,36 +213,48 @@
 
   const FILTERS = [
     { id: 'all', n: 'Alle', ok: () => true },
-    { id: 'read', n: '📢 Vorlesen', ok: g => /liest|zeigen/.test(g.mode) },
-    { id: 'pass', n: '🔄 Rumgeben', ok: g => /rumgeben|Bluffen/.test(g.mode) },
-    { id: 'cards', n: '🃏 Karten', ok: g => ['rof', 'bus', 'pferde', 'hot', 'pyramide', 'saufjack'].includes(g.id) },
-    { id: 'spicy', n: '🌶️ Spicy', ok: g => ['vorgluehen', 'nie', 'wwe', 'wop', 'paranoia'].includes(g.id) },
+    { id: 'read', n: 'Vorlesen', ok: g => /liest|zeigen/.test(g.mode) },
+    { id: 'pass', n: 'Rumgeben', ok: g => /rumgeben|Bluffen/.test(g.mode) },
+    { id: 'cards', n: 'Karten', ok: g => ['rof', 'bus', 'pferde', 'hot', 'pyramide', 'saufjack'].includes(g.id) },
+    { id: 'spicy', n: 'Spicy', ok: g => ['vorgluehen', 'nie', 'wwe', 'wop', 'paranoia'].includes(g.id) },
   ];
   let filter = 'all';
   function renderHome() {
     screen = 'home';
     const h = HAERTE.find(x => x.f === haerte) || HAERTE[1];
+    const list = GAMES.filter(g => FILTERS.find(f => f.id === filter).ok(g));
+    const r = ranking().filter(x => x.x > 0);
     app.innerHTML = `<div class="home">
-      <div class="logo"><div><h1>Pegel</h1><small>${GAMES.length} Trinkspiele zum Vorglühen</small></div>
-        <button class="iconbtn" data-a="about" aria-label="Info">ⓘ</button></div>
-      <div class="panel"><div class="panel-h"><span>Spieler (${players.length})</span><button data-a="players">Bearbeiten</button></div>
-        <div class="chips">${players.map(p => `<span class="chip">${esc(p)}</span>`).join('')}<button class="chip add" data-a="players">+ Spieler</button></div></div>
-      ${(() => { const r = ranking().filter(x => x.x > 0); return r.length ? `<div class="panel" data-a="tally"><div class="panel-h"><span>🍺 Pegel-Stand</span><button data-a="tally">Alle</button></div>
-        <div class="podium">${r.slice(0, 3).map((x, i) => `<div class="pod p${i}"><span>${['👑', '🥈', '🥉'][i]}</span><b>${esc(x.n)}</b><small>${x.s} Schl. · ${x.sh} 🥃</small></div>`).join('')}</div></div>` : ''; })()}
-      <div class="panel"><div class="panel-h"><span>Härte</span></div>
-        <div class="seg">${HAERTE.map(x => `<button class="${x.f === haerte ? 'on' : ''}" data-h="${x.f}">${x.n}</button>`).join('')}</div>
-        <div class="seg-note">${h.d}</div>
-        <div class="toggles"><button class="tg ${fx.sound ? 'on' : ''}" data-fx="sound">${fx.sound ? '🔊' : '🔇'} Ton ${fx.sound ? 'an' : 'aus'}</button><button class="tg ${fx.vib ? 'on' : ''}" data-fx="vib">📳 Vibration ${fx.vib ? 'an' : 'aus'}</button></div></div>
-      <div class="sect"><span>Spiele</span><button class="rndbtn" data-a="random">🎲 Zufall</button></div>
+      <header class="mast">
+        <div class="mast-top"><span class="kicker">Vortrinken · Spiele · Eskalation</span><button class="iconbtn" data-a="about" aria-label="Info">${icon('info')}</button></div>
+        <h1 class="wordmark">Pegel<span class="lvl"></span></h1>
+        <div class="mast-sub"><span class="stamp">${GAMES.length} Spiele</span><span>Heute auf der Karte</span></div>
+      </header>
+      <section class="panel">
+        <div class="panel-h"><span>Am Tisch <i>${players.length}</i></span><button data-a="players">Bearbeiten</button></div>
+        <div class="chips">${players.map((p, i) => `<span class="chip" style="--av:${AV[i % AV.length]}"><b>${esc(p[0].toUpperCase())}</b>${esc(p)}</span>`).join('')}<button class="chip add" data-a="players">+ Spieler</button></div>
+      </section>
+      ${r.length ? `<section class="panel tallyp" data-a="tally">
+        <div class="panel-h"><span>Pegel-Stand</span><span class="ph-btns"><button data-a="bon">${icon('receipt')} Bilanz</button><button data-a="tally">Alle</button></span></div>
+        <ol class="podium">${r.slice(0, 3).map((x, i) => `<li><span class="rk">${i + 1}</span><b>${esc(x.n)}</b><small>${x.s} Schl. · ${x.sh} ${x.sh === 1 ? 'Shot' : 'Shots'}</small></li>`).join('')}</ol>
+      </section>` : ''}
+      <section class="panel">
+        <div class="panel-h"><span>Härte</span><span class="note">${h.d}</span></div>
+        <div class="seg">${HAERTE.map(x => `<button class="${x.f === haerte ? 'on' : ''}" data-h="${x.f}">${x.n}<small>×${String(x.f).replace('.', ',')}</small></button>`).join('')}</div>
+        <div class="toggles"><button class="tg ${fx.sound ? 'on' : ''}" data-fx="sound"><i></i>Ton</button><button class="tg ${fx.vib ? 'on' : ''}" data-fx="vib"><i></i>Vibration</button></div>
+      </section>
+      <div class="sect"><h2>Spielkarte</h2><button class="rndbtn" data-a="random">${icon('dice')}Zufall</button></div>
       <div class="filters">${FILTERS.map(f => `<button class="${f.id === filter ? 'on' : ''}" data-f="${f.id}">${f.n}</button>`).join('')}</div>
-      <div class="grid">${(() => { const list = GAMES.filter(g => FILTERS.find(f => f.id === filter).ok(g)); return list.map((g, i) => `<button class="gc ${i === 0 || (i === list.length - 1 && list.length % 2 === 0) ? 'wide' : ''}" style="--c1:${g.c[0]};--c2:${g.c[1]};--i:${i}" data-g="${g.id}">
-        <span class="em">${g.em}</span><span class="tag">${({ 'Einer liest vor': '📢 Vorlesen', 'Alle zeigen': '👉 Zeigen', 'Handy rumgeben': '🔄 Rumgeben', 'Zwei gegeneinander': '⚔️ Duell', 'Bluffen': '🤥 Bluffen' })[g.mode] || g.mode}</span><h3>${g.name}</h3><p>${g.sub}</p></button>`).join(''); })()}</div>
-      <div class="foot">Pegel ${VERSION} · nur ab 18 · trinkt zwischendurch Wasser<br>und keiner fährt danach mehr Auto.</div>
+      <div class="grid">${list.map((g, i) => `<button class="gc ${i === 0 && filter === 'all' ? 'wide' : ''} ${g.c[1] === '#1C1A17' ? 'ink' : 'cream'}" style="--c1:${g.c[0]};--fg:${g.c[1]};--i:${i};--r:${[-1.2, 0.9, -0.6, 1.3, -0.9, 0.5][i % 6]}deg" data-g="${g.id}">
+        <span class="no">${String(GAMES.indexOf(g) + 1).padStart(2, '0')}</span>${icon(g.id, 'gic')}
+        <h3${g.name.split(' ').some(w => w.length > 11) ? ' class="lg"' : ''}>${g.name}</h3><p>${g.sub}</p><span class="tag">${({ 'Einer liest vor': 'Vorlesen', 'Alle zeigen': 'Zeigen', 'Handy rumgeben': 'Rumgeben', 'Zwei gegeneinander': 'Duell', 'Bluffen': 'Bluffen' })[g.mode] || g.mode}</span></button>`).join('')}</div>
+      <footer class="foot"><span class="stamp sm">ab 18</span> Pegel ${VERSION} · trinkt zwischendurch Wasser · keiner fährt danach Auto</footer>
     </div>`;
     app.onclick = e => {
       const b = e.target.closest('button') || e.target.closest('[data-a="tally"]'); if (!b) return;
       if (b.dataset.a === 'players') return renderPlayers();
       if (b.dataset.a === 'about') return about();
+      if (b.dataset.a === 'bon') { e.stopPropagation(); return bonSheet(); }
       if (b.dataset.a === 'tally') return tallySheet(renderHome);
       if (b.dataset.h) { haerte = +b.dataset.h; store.set('haerte', haerte); return renderHome(); }
       if (b.dataset.fx) { fx[b.dataset.fx] = !fx[b.dataset.fx]; store.set('fx', fx); const y = window.scrollY; renderHome(); window.scrollTo(0, y); if (b.dataset.fx === 'vib') vib(60); else beep(880, 0.08); return; }
@@ -209,7 +302,7 @@
   function closeModal() { if (modalOpen) modalOpen(); }
 
   function rulesHTML(g, withStart) {
-    return `<div class="sheet-hero"><span class="em">${g.em}</span><div><h2>${g.name}</h2><small>${g.mode} · ${g.min > 1 ? 'ab ' + g.min + ' Spielern' : 'beliebig viele'}</small></div></div>
+    return `<div class="sheet-hero ${g.c[1] === '#1C1A17' ? 'ink' : 'cream'}" style="--c1:${g.c[0]};--fg:${g.c[1]}">${icon(g.id, 'hero-ic')}<div><small>Nr. ${String(GAMES.indexOf(g) + 1).padStart(2, '0')} · ${g.mode} · ${g.min > 1 ? 'ab ' + g.min + ' Spielern' : 'beliebig viele'}</small><h2>${g.name}</h2></div></div>
       <div class="sheet-body"><ol>${g.rules().map(r => `<li>${r}</li>`).join('')}</ol>
       <button class="big" data-close ${withStart ? 'data-start' : ''}>${withStart ? 'Los geht’s' : 'Weiter spielen'}</button></div>`;
   }
@@ -219,7 +312,7 @@
     $('[data-start]', m).addEventListener('click', () => startGame(g));
   }
   function about() {
-    sheet(`<div class="sheet-hero"><span class="em">🍻</span><div><h2>Pegel</h2><small>Version ${VERSION}</small></div></div>
+    sheet(`<div class="sheet-hero" style="--c1:#FFC53D;--fg:#1C1A17">${icon('beer', 'hero-ic')}<div><small>Version ${VERSION}</small><h2>Pegel</h2></div></div>
       <div class="sheet-body"><ol>
       <li><b>Spieler</b> einmal eintragen – sie gelten für alle Spiele. Die Reihenfolge ist eure Sitzreihenfolge.</li>
       <li><b>Härte</b> multipliziert alle Schlücke: Locker ×1, Hart ×1,5, Eskalation ×2.</li>
@@ -231,8 +324,9 @@
   function startGame(g) {
     screen = 'game';
     app.onclick = null;
-    app.innerHTML = `<div class="game" style="--c1:${g.c[0]};--c2:${g.c[1]}">
-      <div class="ghead"><button class="iconbtn" data-x aria-label="Beenden">✕</button><div class="t">${g.em} ${g.name}</div><button class="iconbtn" data-tl aria-label="Pegel-Stand">🍺</button><button class="iconbtn" data-i aria-label="Anleitung">?</button></div>
+    played[g.id] = (played[g.id] || 0) + 1; store.set('played', played);
+    app.innerHTML = `<div class="game ${g.c[1] === '#1C1A17' ? 'ink' : 'cream'}" style="--c1:${g.c[0]};--fg:${g.c[1]}">
+      <div class="ghead"><button class="iconbtn" data-x aria-label="Beenden">✕</button><div class="t">${icon(g.id)}<span>${g.name}</span></div><button class="iconbtn" data-tl aria-label="Pegel-Stand">${icon('beer')}</button><button class="iconbtn" data-i aria-label="Anleitung">?</button></div>
       <div class="gbody"></div></div>`;
     const body = $('.gbody', app);
     $('[data-x]', app).onclick = () => quitGame();
@@ -267,7 +361,7 @@
     `<div class="tapzone">${inner}</div>${note ? `<div class="tapnote">${note}</div>` : ''}`;
   function overlay(body, cls, em, title, text, btn, fn, btn2, fn2) {
     const d = document.createElement('div'); d.className = 'res ' + cls;
-    d.innerHTML = `<div class="em">${em}</div><h2>${title}</h2><p>${text}</p><button class="gb">${btn}</button>${btn2 ? `<button class="gb dark" style="margin-top:10px">${btn2}</button>` : ''}`;
+    d.innerHTML = `<div class="resbox"><div class="em">${em}</div><h2>${title}</h2><p>${text}</p><button class="gb">${btn}</button>${btn2 ? `<button class="gb dark">${btn2}</button>` : ''}</div>`;
     body.appendChild(d);
     const bs = d.querySelectorAll('button');
     bs[0].onclick = e => { e.stopPropagation(); d.remove(); fn && fn(); };
@@ -586,7 +680,7 @@
         boomSound(); vib([500, 100, 500]);
         const shot = Math.random() < 0.5;
         const d = document.createElement('div'); d.className = 'res bad boom';
-        d.innerHTML = `<div class="em" style="font-size:110px">💥</div><h2>BOOM!</h2><p>Wer das Handy hält, trinkt<br><b>${shot ? 'einen Shot' : sips(5)}</b>.</p><button class="gb">Nächste Runde</button>`;
+        d.innerHTML = `<div class="resbox"><div class="em" style="font-size:96px">💥</div><h2>BOOM!</h2><p>Wer das Handy hält, trinkt<br><b>${shot ? 'einen Shot' : sips(5)}</b>.</p><button class="gb">Nächste Runde</button></div>`;
         body.appendChild(d);
         $('button', d).onclick = () => { d.remove(); ready(); };
       }
@@ -1193,14 +1287,50 @@
     },
   });
 
+  // ---------- Look: feste Farbe + eigenes Icon pro Spiel ----------
+  // [Hintergrund, Schrift: d = dunkel, l = hell]
+  const PAL = {
+    vorgluehen: ['#FF5A1F', 'd'], nie: ['#FF8FB8', 'd'], wwe: ['#2EC4B6', 'd'], wop: ['#E23B2E', 'l'], rof: ['#FFC53D', 'd'],
+    bus: ['#2F5BEA', 'l'], pferde: ['#1E9E55', 'l'], bombe: ['#A9B4BE', 'd'], maexchen: ['#7D4CE8', 'l'], hot: ['#FF9F1C', 'd'],
+    spion: ['#C8B6FF', 'd'], rad: ['#FF4F8B', 'd'], paranoia: ['#B9E04A', 'd'], reaktion: ['#FFE14D', 'd'], pyramide: ['#C2461A', 'l'],
+    schaetzen: ['#62C6F0', 'd'], stirn: ['#F46A55', 'd'], roulette: ['#D4B48C', 'd'], saufjack: ['#0F7B4A', 'l'],
+  };
+  GAMES.forEach(g => { const c = PAL[g.id] || ['#FF5A1F', 'd']; g.c = [c[0], c[1] === 'd' ? '#1C1A17' : '#FFF7EA']; });
+  const IC = {
+    vorgluehen: '<path d="M24 5c2 8 11 11 11 22a11 11 0 0 1-22 0c0-6 3-9 6-12 1 4 3 6 5 7-1-6 0-11 0-17z"/><path d="M24 40a5 5 0 0 1-5-5c0-3 3-5 4-7 2 3 6 4 6 7a5 5 0 0 1-5 5z"/>',
+    nie: '<path d="M6 24c5-7 11-10 18-10s13 3 18 10c-5 7-11 10-18 10S11 31 6 24z"/><circle cx="24" cy="24" r="5"/><path d="M8 40 40 8"/>',
+    wwe: '<path d="M6 27h22M22 19l8 8-8 8"/><path d="M30 13h6a6 6 0 0 1 6 6v16"/><circle cx="12" cy="13" r="5"/>',
+    wop: '<circle cx="24" cy="28" r="13"/><path d="M14 19 10 6l10 8M34 19l4-13-10 8"/><path d="M18 33c3 3 9 3 12 0"/><path d="M18 25h3M27 25h3"/>',
+    rof: '<path d="M8 35 10 13l8 9 6-13 6 13 8-9 2 22z"/><path d="M8 41h32"/>',
+    bus: '<rect x="9" y="7" width="30" height="29" rx="5"/><path d="M9 21h30M17 7v14M31 7v14"/><circle cx="16" cy="40" r="3"/><circle cx="32" cy="40" r="3"/>',
+    pferde: '<path d="M13 40V23a11 11 0 0 1 22 0v17"/><path d="M8 40h10M30 40h10"/><path d="M16 27h0M32 27h0M18 17h0M30 17h0"/>',
+    bombe: '<circle cx="21" cy="29" r="13"/><path d="M30 20l5-5"/><path d="M36 8v4M40 12h4M39 6l-2 2"/>',
+    maexchen: '<rect x="8" y="8" width="32" height="32" rx="7"/><path d="M17 17h0M31 17h0M24 24h0M17 31h0M31 31h0"/>',
+    hot: '<path d="M16 38V10M9 17l7-7 7 7M32 10v28M25 31l7 7 7-7"/>',
+    spion: '<path d="M7 21h34M13 21l4-12h14l4 12"/><circle cx="16" cy="32" r="6"/><circle cx="32" cy="32" r="6"/><path d="M22 31c1-1 3-1 4 0"/>',
+    rad: '<circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="3"/><path d="M24 7v14M24 27v14M7 24h14M27 24h14M12 12l10 10M26 26l10 10M36 12 26 22M22 26 12 36"/>',
+    paranoia: '<circle cx="24" cy="24" r="17"/><path d="M13 27h22"/><path d="M17 24v6M22 24v6M27 24v6M32 24v6"/><path d="M16 17h3M29 17h3"/>',
+    reaktion: '<path d="M27 4 11 27h11l-3 17 18-24H26z"/>',
+    pyramide: '<path d="M24 7 42 39H6z"/><path d="M12 29h24M18 19h12"/>',
+    schaetzen: '<circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="10"/><circle cx="24" cy="24" r="3"/><path d="M24 24 40 8M34 8h6v6"/>',
+    stirn: '<path d="M16 17a8 8 0 1 1 11 7c-2 1-3 3-3 6v2"/><path d="M24 39h0"/>',
+    roulette: '<path d="M13 10h22l-3 30H16z"/><path d="M19 20l10 10M29 20 19 30"/>',
+    saufjack: '<rect x="6" y="11" width="20" height="28" rx="3" transform="rotate(-10 16 25)"/><rect x="22" y="9" width="20" height="28" rx="3" transform="rotate(8 32 23)"/><path d="M32 18c3 3 4 5 0 9-4-4-3-6 0-9z"/>',
+    beer: '<path d="M12 14h20v24a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4z"/><path d="M32 19h4a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4h-4"/><path d="M12 14c0-4 3-6 6-6 1-2 3-3 5-3s5 2 5 4c3 0 4 2 4 5"/><path d="M18 22v12M26 22v12"/>',
+    info: '<circle cx="24" cy="24" r="17"/><path d="M24 22v11M24 15h0"/>',
+    dice: '<rect x="8" y="8" width="32" height="32" rx="7"/><path d="M17 17h0M31 31h0M24 24h0"/>',
+    receipt: '<path d="M11 5h26v38l-4-3-4 3-5-3-5 3-4-3-4 3z"/><path d="M17 15h14M17 22h14M17 29h8"/>',
+  };
+  const icon = (id, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[id] || IC.dice}</svg>`;
+
   // ---------- Start ----------
   function nativeSetup() {
     if (!NATIVE) return;
     try {
       if (PL.StatusBar) {
         PL.StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
-        PL.StatusBar.setBackgroundColor({ color: '#120c2b' }).catch(() => {});
-        PL.StatusBar.setStyle({ style: 'DARK' }).catch(() => {});
+        PL.StatusBar.setBackgroundColor({ color: '#F3EAD8' }).catch(() => {});
+        PL.StatusBar.setStyle({ style: 'LIGHT' }).catch(() => {});
       }
     } catch (e) { /* egal */ }
     if (PL.App) PL.App.addListener('backButton', () => {
@@ -1213,7 +1343,7 @@
   nativeSetup();
   renderHome();
   if (!store.get('seen18', false)) {
-    sheet(`<div class="sheet-hero"><span class="em">🔞</span><div><h2>Nur ab 18</h2><small>Kurz vorab</small></div></div>
+    sheet(`<div class="sheet-hero" style="--c1:#D63A2B;--fg:#FFF7EA"><span class="stamp" style="color:#FFF7EA;border-color:#FFF7EA;font-size:34px">18+</span><div><small>Kurz vorab</small><h2>Nur ab 18</h2></div></div>
       <div class="sheet-body"><ol><li>Pegel ist ein Trinkspiel für Erwachsene. Fragen und Aufgaben sind teilweise <b>spicy</b>.</li>
       <li>Jeder darf jederzeit aussteigen oder Wasser trinken. Danach fährt keiner mehr Auto.</li></ol>
       <button class="big" data-close>Ich bin 18+ – los</button></div>`, ['#ff5fa2', '#7c5cff']);

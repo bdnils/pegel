@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $V = (Get-Content package.json -Raw | ConvertFrom-Json).version
 $tmp = "$env:TEMP\pegel-src.tar"
-tar -cf $tmp package.json capacitor.config.json app/index.html app/style.css app/data.js app/app.js app/icon.png android-res android-src tools
+tar -cf $tmp package.json capacitor.config.json app/index.html app/style.css app/data.js app/app.js app/icon.png app/fonts android-res android-src tools
 scp -q -o BatchMode=yes $tmp myserver:/srv/projects/pegel/src.tar
 ssh -o BatchMode=yes myserver "cd /srv/projects/pegel && tar -xf src.tar -C src && rm src.tar && sed -i 's/\r$//' src/tools/*.sh && bash src/tools/server-build.sh $VC 2>&1 | grep -v '^WARNING' | tail -5"
 New-Item -ItemType Directory -Force release | Out-Null

@@ -7,9 +7,11 @@ rm -rf www android
 npm install --no-audit --no-fund --silent
 mkdir -p www/cap
 cp app/index.html app/style.css app/data.js app/app.js app/icon.png www/
+cp -r app/fonts www/
 cp node_modules/@capacitor/core/dist/capacitor.js www/cap/core.js
 TAGS='<script src="cap/core.js"></script>'
-for p in app status-bar; do
+for p in app status-bar share filesystem; do
+  [ -f node_modules/@capacitor/$p/dist/plugin.js ] || continue
   cp node_modules/@capacitor/$p/dist/plugin.js www/cap/$p.js
   TAGS="$TAGS<script src=\"cap/$p.js\"></script>"
 done

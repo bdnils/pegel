@@ -3,38 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#120c2b">
+<meta name="theme-color" content="#F3EAD8">
 <title>Pegel – Trinkspiele zum Vorglühen</title>
 <link rel="icon" href="app/icon.png">
 <style>
+  @font-face { font-family: 'Anton'; src: url('app/fonts/Anton-Regular.ttf'); font-display: swap; }
+  @font-face { font-family: 'Barlow'; font-weight: 600; src: url('app/fonts/Barlow-SemiBold.ttf'); font-display: swap; }
+  @font-face { font-family: 'Barlow'; font-weight: 800; src: url('app/fonts/Barlow-ExtraBold.ttf'); font-display: swap; }
+  @font-face { font-family: 'Space Mono'; src: url('app/fonts/SpaceMono-Regular.ttf'); font-display: swap; }
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; color: #fff; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    background: radial-gradient(120% 60% at 50% -10%, #3b1d8f 0%, #120c2b 60%) #120c2b; }
-  main { max-width: 520px; margin: 0 auto; padding: 48px 20px 40px; text-align: center; }
-  img { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 16px 40px -10px #9b3bd6; }
-  h1 { font-size: 56px; font-weight: 900; letter-spacing: -2px; margin: 18px 0 4px;
-    background: linear-gradient(90deg, #ffd23f, #ff5fa2 55%, #7c5cff); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  p.sub { color: #c9c1f2; font-weight: 600; margin: 0 0 28px; font-size: 17px; }
-  a.btn { display: block; padding: 18px; border-radius: 20px; font-weight: 900; font-size: 19px; text-decoration: none; margin-bottom: 12px; }
-  a.dl { background: #ffd23f; color: #241a00; box-shadow: 0 6px 0 #b8901a; }
-  a.web { background: rgba(255,255,255,.1); color: #fff; }
-  .games { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 30px 0; text-align: left; }
-  .games div { background: rgba(255,255,255,.07); border-radius: 14px; padding: 11px 12px; font-weight: 800; font-size: 15px; }
-  ol { text-align: left; color: #d9d3f7; line-height: 1.55; padding-left: 22px; font-size: 15px; }
-  small { display: block; color: #8077b3; margin-top: 28px; line-height: 1.5; }
+  body { margin: 0; min-height: 100vh; color: #1C1A17; background: #F3EAD8; font-family: 'Barlow', system-ui, sans-serif; font-weight: 600; }
+  main { max-width: 520px; margin: 0 auto; padding: 36px 20px 40px; }
+  .top { display: flex; align-items: center; gap: 14px; }
+  .top img { width: 64px; height: 64px; border-radius: 16px; border: 2.5px solid #1C1A17; box-shadow: 3px 3px 0 #1C1A17; }
+  .kicker { font-family: 'Space Mono', monospace; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #6E655A; }
+  h1 { font-family: 'Anton', Impact, sans-serif; font-weight: 400; font-size: 120px; line-height: .9; margin: 18px 0 6px; text-transform: uppercase;
+    background: linear-gradient(to top, #F2A81D 0%, #FFC53D 50%, #1C1A17 50.5%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke: 2.5px #1C1A17; }
+  .sub { font-size: 19px; font-weight: 800; margin: 0 0 26px; }
+  .stamp { display: inline-block; font-family: 'Anton', sans-serif; color: #D63A2B; border: 2.5px solid #D63A2B; border-radius: 4px; padding: 1px 8px; transform: rotate(-3deg); margin-right: 6px; text-transform: uppercase; }
+  a.btn { display: block; text-align: center; padding: 17px; border-radius: 14px; font-family: 'Anton', sans-serif; font-size: 24px; text-transform: uppercase; letter-spacing: .5px; text-decoration: none; margin-bottom: 14px; border: 2.5px solid #1C1A17; box-shadow: 4px 4px 0 #1C1A17; }
+  a.dl { background: #D63A2B; color: #fff; }
+  a.web { background: #FBF6EC; color: #1C1A17; }
+  h2 { font-family: 'Anton', sans-serif; font-weight: 400; font-size: 40px; text-transform: uppercase; margin: 36px 0 12px; line-height: 1; }
+  .games { display: flex; flex-wrap: wrap; gap: 8px; }
+  .games span { border: 2px solid #1C1A17; border-radius: 999px; padding: 5px 12px; font-weight: 800; font-size: 15px; background: var(--c); }
+  ol { list-style: none; padding: 0; counter-reset: n; }
+  li { counter-increment: n; position: relative; padding: 2px 0 14px 44px; line-height: 1.45; font-size: 16px; }
+  li::before { content: counter(n); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 8px; background: #1C1A17; color: #F3EAD8; display: grid; place-items: center; font-family: 'Anton', sans-serif; transform: rotate(-4deg); }
+  small { display: block; font-family: 'Space Mono', monospace; color: #6E655A; margin-top: 26px; line-height: 1.6; font-size: 12px; }
 </style>
 </head>
 <body>
 <main>
-  <img src="app/icon.png" alt="">
+  <div class="top"><img src="app/icon.png" alt=""><span class="kicker">Vortrinken · Spiele · Eskalation</span></div>
   <h1>Pegel</h1>
-  <p class="sub">19 Trinkspiele zum Vorglühen. Für Android.</p>
+  <p class="sub"><span class="stamp">19 Spiele</span> zum Vorglühen. Für Android.</p>
   <a class="btn dl" href="https://github.com/bdnils/pegel/releases/latest/download/pegel.apk">APK herunterladen</a>
   <a class="btn web" href="app/">Im Browser ausprobieren</a>
+  <h2>Auf der Karte</h2>
   <div class="games">
-    <div>🔥 Vorglühen</div><div>🙈 Ich hab noch nie</div><div>👉 Wer würde eher</div><div>😈 Wahrheit oder Pflicht</div>
-    <div>👑 Ring of Fire</div><div>🚌 Busfahrer</div><div>🏇 Pferderennen</div><div>💣 Bombe</div><div>🎲 Mäxchen</div><div>📈 Höher oder Tiefer</div><div>🕵️ Spion</div><div>🎡 Saufrad</div><div>🤐 Paranoia</div><div>⚡ Reaktionsduell</div><div>🔺 Saufpyramide</div><div>🎯 Schätzfragen</div><div>🤔 Wer bin ich?</div><div>💀 Saufroulette</div><div>🃏 Saufjack</div>
+    <span style="--c:#FF5A1F">Vorglühen</span><span style="--c:#FF8FB8">Ich hab noch nie</span><span style="--c:#2EC4B6">Wer würde eher</span><span style="--c:#FBF6EC">Wahrheit oder Pflicht</span>
+    <span style="--c:#FFC53D">Ring of Fire</span><span style="--c:#FBF6EC">Busfahrer</span><span style="--c:#B9E04A">Pferderennen</span><span style="--c:#A9B4BE">Bombe</span><span style="--c:#FBF6EC">Mäxchen</span><span style="--c:#FF9F1C">Höher oder Tiefer</span><span style="--c:#C8B6FF">Spion</span><span style="--c:#FF4F8B">Saufrad</span><span style="--c:#B9E04A">Paranoia</span><span style="--c:#FFE14D">Reaktionsduell</span><span style="--c:#FBF6EC">Saufpyramide</span><span style="--c:#62C6F0">Schätzfragen</span><span style="--c:#F46A55">Wer bin ich?</span><span style="--c:#D4B48C">Saufroulette</span><span style="--c:#FBF6EC">Saufjack</span>
   </div>
+  <h2>So geht's</h2>
   <ol>
     <li>Auf dem Android-Handy „APK herunterladen“ antippen.</li>
     <li>Die Datei öffnen. Fragt Android nach, „Aus dieser Quelle installieren“ erlauben.</li>
