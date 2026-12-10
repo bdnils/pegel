@@ -1,7 +1,7 @@
 /* Pegel – Trinkspiele zum Vorglühen */
 'use strict';
 (function () {
-  const VERSION = '1.11.0';
+  const VERSION = '1.12.0';
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -82,11 +82,13 @@
     if (C0.Plugins && C0.Plugins[n]) PL[n] = C0.Plugins[n];
     else if (C0.registerPlugin) { try { PL[n] = C0.registerPlugin(n); } catch (e) { /* fehlt */ } }
   });
-  function vib(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { /* egal */ } }
+  let fx = store.get('fx', { sound: true, vib: true });
+  function vib(p) { if (!fx.vib) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) { /* egal */ } }
 
   // ---------- Ton (für Bombe) ----------
   let ac = null;
   function beep(freq, dur, vol = 0.15, type = 'square') {
+    if (!fx.sound) return;
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
       if (ac.state === 'suspended') ac.resume();
@@ -97,6 +99,7 @@
     } catch (e) { /* kein Ton */ }
   }
   function boomSound() {
+    if (!fx.sound) return;
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
       const len = ac.sampleRate * 1.2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
@@ -147,7 +150,8 @@
         <div class="podium">${r.slice(0, 3).map((x, i) => `<div class="pod p${i}"><span>${['👑', '🥈', '🥉'][i]}</span><b>${esc(x.n)}</b><small>${x.s} Schl. · ${x.sh} 🥃</small></div>`).join('')}</div></div>` : ''; })()}
       <div class="panel"><div class="panel-h"><span>Härte</span></div>
         <div class="seg">${HAERTE.map(x => `<button class="${x.f === haerte ? 'on' : ''}" data-h="${x.f}">${x.n}</button>`).join('')}</div>
-        <div class="seg-note">${h.d}</div></div>
+        <div class="seg-note">${h.d}</div>
+        <div class="toggles"><button class="tg ${fx.sound ? 'on' : ''}" data-fx="sound">${fx.sound ? '🔊' : '🔇'} Ton ${fx.sound ? 'an' : 'aus'}</button><button class="tg ${fx.vib ? 'on' : ''}" data-fx="vib">📳 Vibration ${fx.vib ? 'an' : 'aus'}</button></div></div>
       <div class="sect"><span>Spiele</span><button class="rndbtn" data-a="random">🎲 Zufall</button></div>
       <div class="filters">${FILTERS.map(f => `<button class="${f.id === filter ? 'on' : ''}" data-f="${f.id}">${f.n}</button>`).join('')}</div>
       <div class="grid">${(() => { const list = GAMES.filter(g => FILTERS.find(f => f.id === filter).ok(g)); return list.map((g, i) => `<button class="gc ${i === 0 || (i === list.length - 1 && list.length % 2 === 0) ? 'wide' : ''}" style="--c1:${g.c[0]};--c2:${g.c[1]};--i:${i}" data-g="${g.id}">
@@ -160,6 +164,7 @@
       if (b.dataset.a === 'about') return about();
       if (b.dataset.a === 'tally') return tallySheet(renderHome);
       if (b.dataset.h) { haerte = +b.dataset.h; store.set('haerte', haerte); return renderHome(); }
+      if (b.dataset.fx) { fx[b.dataset.fx] = !fx[b.dataset.fx]; store.set('fx', fx); const y = window.scrollY; renderHome(); window.scrollTo(0, y); if (b.dataset.fx === 'vib') vib(60); else beep(880, 0.08); return; }
       if (b.dataset.g) openGame(GAMES.find(g => g.id === b.dataset.g));
       if (b.dataset.f) { filter = b.dataset.f; const y = window.scrollY; renderHome(); window.scrollTo(0, y); }
       if (b.dataset.a === 'random') { const pool = GAMES.filter(g => g.min <= Math.max(players.length, 2)); const g = pool[rnd(pool.length)]; b.classList.add('spin'); vib(40); setTimeout(() => openGame(g), 450); }

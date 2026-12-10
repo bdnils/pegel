@@ -1,7 +1,7 @@
 {
   "name": "pegel",
   "private": true,
-  "version": "1.11.0",
+  "version": "1.12.0",
   "description": "Pegel â€“ Trinkspiele zum VorglÃ¼hen (Android-HÃ¼lle Ã¼ber Capacitor)",
   "dependencies": {
     "@capacitor/android": "^7.0.0",

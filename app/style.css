@@ -301,3 +301,8 @@ input { font: inherit; }
 .bossem { font-size: 84px; margin-bottom: 8px; animation: shake .5s ease-in-out 3; }
 @keyframes shake { 25% { transform: rotate(-10deg) scale(1.1); } 75% { transform: rotate(10deg) scale(1.1); } }
 .label.boss { background: linear-gradient(90deg, #ff3d00, #ffd23f); color: #2a0000; font-size: 16px; padding: 8px 18px; letter-spacing: 3px; }
+
+/* Ton/Vibration */
+.toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.tg { padding: 10px; border-radius: 12px; background: rgba(0,0,0,.25); font-weight: 800; font-size: 14px; color: #8a82b8; }
+.tg.on { background: rgba(255,255,255,.12); color: #fff; }

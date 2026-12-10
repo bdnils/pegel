@@ -21,7 +21,12 @@ Ablauf pro Runde: 1 Punkt umsetzen → Klick-Test (app/_test.html) + Screenshot 
 - [x] Neues Spiel: Saufroulette (8 Becher, Pott, goldener Becher)
 - [ ] Neues Spiel: Daumenkino/Kategorie-Countdown (Timer, so viele Begriffe wie möglich)
 - [x] Vorglühen: Endboss-Karten alle 20–30 Karten (15 Stück)
-- [ ] Haptik/Sound-Schalter in den Einstellungen
+- [x] Ton- und Vibrations-Schalter (v1.12.0)
+- [ ] Party-Modus: Spiele wechseln automatisch alle X Minuten / Runden
+- [ ] Neues Spiel: Kategorie-Countdown (30 Sek., so viele Begriffe wie möglich, Gruppe zählt)
+- [ ] Neues Spiel: Flunkyball-Begleiter? (eher nicht – braucht Ball) → stattdessen „Zahlen-Duell“ / „Wer zuerst blinzelt“
+- [ ] Neues Spiel: Codewort / Tabu-light (Begriff erklären ohne verbotene Wörter, Team gegen Team)
+- [ ] Spieler-Avatare (Farbe/Emoji wählbar)
 
 ## Erledigt
 - v1.0.0: 10 Spiele, Härte, Spieler, APK-Release
