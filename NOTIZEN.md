@@ -11,7 +11,7 @@ Ablauf pro Runde: 1 Punkt umsetzen → Klick-Test (app/_test.html) + Screenshot 
 - [x] Mehr Inhalte (Runde 6: Vorglühen 175, Nie 152, WWE 126, WoP 70/67, Bombe 106)
 - [x] Schluck-Zähler „Pegel-Stand“ (v1.6.0): automatisch in Spielen mit klarem Verlierer, manuell per 🍺-Knopf, Podium auf Startseite
 - [x] Wischen + Zurückblättern in Vorglühen, Nie, WWE, Ring of Fire (v1.7.0, noch nicht als APK)
-- [ ] Startbildschirm-Animation, Kachel-Illustrationen statt nur Emoji
+- [x] Startseite: Animationen, Deko-Kacheln, Filter-Chips, Zufallsspiel (Release v1.7.0, App zeigt 1.8.0)
 - [ ] Vorglühen: Spieler-gezielte Karten gleichmäßiger verteilen (keiner wird vergessen)
 - [ ] Einstellungen: Spicy an/aus, Shots an/aus
 
