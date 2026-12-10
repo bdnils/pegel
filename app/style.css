@@ -223,3 +223,18 @@ input { font: inherit; }
 .prow2 .pc.sm .tl { font-size: 13px; } .prow2 .pc.sm .mid { font-size: 24px; padding-top: 8px; }
 .prow2 .pc.hl { outline: 3px solid #ffd23f; outline-offset: 2px; }
 .prow2 .rv { position: absolute; right: -26px; top: 50%; transform: translateY(-50%); font-size: 12px; font-weight: 900; opacity: .7; }
+
+/* Pegel-Stand */
+.ghead .iconbtn[data-tl] { font-size: 18px; }
+.podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pod { background: rgba(255,255,255,.08); border-radius: 16px; padding: 10px 8px; text-align: center; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pod span { font-size: 24px; } .pod b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pod small { font-size: 11px; color: #b9b0e6; font-weight: 700; }
+.pod.p0 { background: linear-gradient(150deg, #ffd23f33, #ff8a0033); border: 1px solid #ffd23f66; }
+.tally { display: flex; flex-direction: column; gap: 8px; }
+.trow { display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,.07); border-radius: 16px; padding: 10px; }
+.tn { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tn b { font-size: 16px; } .tn span { font-size: 12px; color: #b9b0e6; font-weight: 700; }
+.tbar { height: 5px; background: rgba(255,255,255,.1); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+.tbar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd23f, #ff5fa2); border-radius: 3px; }
+.trow button { width: 42px; height: 40px; border-radius: 12px; background: rgba(255,255,255,.12); font-weight: 900; font-size: 15px; flex: none; }
+.trow button:active { background: #ffd23f; color: #241a00; }

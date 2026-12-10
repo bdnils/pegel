@@ -9,7 +9,7 @@ Ablauf pro Runde: 1 Punkt umsetzen → Klick-Test (app/_test.html) + Screenshot 
 - [x] Neues Spiel: Reaktionsduell (v1.4.0)
 - [x] Neues Spiel: Saufpyramide (v1.5.0)
 - [x] Mehr Inhalte (Runde 6: Vorglühen 175, Nie 152, WWE 126, WoP 70/67, Bombe 106)
-- [ ] Schluck-Zähler/Statistik pro Spieler am Ende („Wer hat am meisten getrunken“)
+- [x] Schluck-Zähler „Pegel-Stand“ (v1.6.0): automatisch in Spielen mit klarem Verlierer, manuell per 🍺-Knopf, Podium auf Startseite
 - [ ] Wischen statt nur tippen; Zurück-Karte
 - [ ] Startbildschirm-Animation, Kachel-Illustrationen statt nur Emoji
 - [ ] Vorglühen: Spieler-gezielte Karten gleichmäßiger verteilen (keiner wird vergessen)

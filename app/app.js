@@ -1,7 +1,7 @@
 /* Pegel – Trinkspiele zum Vorglühen */
 'use strict';
 (function () {
-  const VERSION = '1.5.0';
+  const VERSION = '1.6.0';
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -33,6 +33,33 @@
       .replace(/\{p2\}/g, `<span class="name">${esc(ctx.p2)}</span>`)
       .replace(/\{p\}/g, `<span class="name">${esc(ctx.p)}</span>`)
       .replace(/\{(\d+)\}/g, (m, n) => `<b>${sips(+n)}</b>`);
+  }
+
+  // ---------- Pegel-Stand (Schluck-Zähler) ----------
+  let tally = store.get('tally', {});
+  function addSips(name, k) { if (!name || !players.includes(name)) return; const t = tally[name] = tally[name] || { s: 0, sh: 0 }; t.s += k; store.set('tally', tally); }
+  function addShot(name, k = 1) { if (!name || !players.includes(name)) return; const t = tally[name] = tally[name] || { s: 0, sh: 0 }; t.sh += k; store.set('tally', tally); }
+  const score = n => { const t = tally[n] || { s: 0, sh: 0 }; return t.s + t.sh * 4; };
+  function ranking() { return players.map(n => ({ n, s: (tally[n] || {}).s || 0, sh: (tally[n] || {}).sh || 0, x: score(n) })).sort((a, b) => b.x - a.x); }
+  function tallySheet(onClose) {
+    const draw = () => {
+      const r = ranking(), max = Math.max(1, ...r.map(x => x.x));
+      return `<div class="sheet-hero" style="--c1:#ffd23f;--c2:#ff8a00"><span class="em">🍺</span><div><h2 style="color:#2a1a00">Pegel-Stand</h2><small style="color:#3a2800">Tippen = eintragen · Shot zählt wie 4 Schlücke</small></div></div>
+        <div class="sheet-body"><div class="tally">${r.map((x, i) => `<div class="trow"><div class="tn"><b>${i === 0 && x.x > 0 ? '👑 ' : ''}${esc(x.n)}</b><span>${x.s} Schl. · ${x.sh} Shots</span><div class="tbar"><i style="width:${Math.round(x.x / max * 100)}%"></i></div></div>
+          <button data-ts="${esc(x.n)}" data-k="1">+1</button><button data-ts="${esc(x.n)}" data-k="3">+3</button><button data-tsh="${esc(x.n)}">🥃</button></div>`).join('')}</div>
+        <button class="big" data-close>Fertig</button><button class="big" data-reset style="background:rgba(255,255,255,.08);color:#fff;margin-top:10px;font-size:15px">Zähler zurücksetzen</button></div>`;
+    };
+    const m = sheet(draw(), ['#ffd23f', '#ff8a00']);
+    const sh = $('.sheet', m);
+    sh.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.ts) { addSips(b.dataset.ts, +b.dataset.k); vib(20); }
+      else if (b.dataset.tsh) { addShot(b.dataset.tsh); vib(40); }
+      else if (b.dataset.reset != null) { if (b.dataset.sure) { tally = {}; store.set('tally', tally); } else { b.dataset.sure = 1; b.textContent = 'Wirklich zurücksetzen?'; return; } }
+      else return;
+      const y = sh.scrollTop; sh.innerHTML = draw(); sh.scrollTop = y;
+    };
+    const old = modalOpen; modalOpen = () => { old(); onClose && onClose(); };
   }
 
   // ---------- Native Hülle ----------
@@ -96,6 +123,8 @@
         <button class="iconbtn" data-a="about" aria-label="Info">ⓘ</button></div>
       <div class="panel"><div class="panel-h"><span>Spieler (${players.length})</span><button data-a="players">Bearbeiten</button></div>
         <div class="chips">${players.map(p => `<span class="chip">${esc(p)}</span>`).join('')}<button class="chip add" data-a="players">+ Spieler</button></div></div>
+      ${(() => { const r = ranking().filter(x => x.x > 0); return r.length ? `<div class="panel" data-a="tally"><div class="panel-h"><span>🍺 Pegel-Stand</span><button data-a="tally">Alle</button></div>
+        <div class="podium">${r.slice(0, 3).map((x, i) => `<div class="pod p${i}"><span>${['👑', '🥈', '🥉'][i]}</span><b>${esc(x.n)}</b><small>${x.s} Schl. · ${x.sh} 🥃</small></div>`).join('')}</div></div>` : ''; })()}
       <div class="panel"><div class="panel-h"><span>Härte</span></div>
         <div class="seg">${HAERTE.map(x => `<button class="${x.f === haerte ? 'on' : ''}" data-h="${x.f}">${x.n}</button>`).join('')}</div>
         <div class="seg-note">${h.d}</div></div>
@@ -105,9 +134,10 @@
       <div class="foot">Pegel ${VERSION} · nur ab 18 · trinkt zwischendurch Wasser<br>und keiner fährt danach mehr Auto.</div>
     </div>`;
     app.onclick = e => {
-      const b = e.target.closest('button'); if (!b) return;
+      const b = e.target.closest('button') || e.target.closest('[data-a="tally"]'); if (!b) return;
       if (b.dataset.a === 'players') return renderPlayers();
       if (b.dataset.a === 'about') return about();
+      if (b.dataset.a === 'tally') return tallySheet(renderHome);
       if (b.dataset.h) { haerte = +b.dataset.h; store.set('haerte', haerte); return renderHome(); }
       if (b.dataset.g) openGame(GAMES.find(g => g.id === b.dataset.g));
     };
@@ -174,11 +204,12 @@
     screen = 'game';
     app.onclick = null;
     app.innerHTML = `<div class="game" style="--c1:${g.c[0]};--c2:${g.c[1]}">
-      <div class="ghead"><button class="iconbtn" data-x aria-label="Beenden">✕</button><div class="t">${g.em} ${g.name}</div><button class="iconbtn" data-i aria-label="Anleitung">?</button></div>
+      <div class="ghead"><button class="iconbtn" data-x aria-label="Beenden">✕</button><div class="t">${g.em} ${g.name}</div><button class="iconbtn" data-tl aria-label="Pegel-Stand">🍺</button><button class="iconbtn" data-i aria-label="Anleitung">?</button></div>
       <div class="gbody"></div></div>`;
     const body = $('.gbody', app);
     $('[data-x]', app).onclick = () => quitGame();
     $('[data-i]', app).onclick = () => sheet(rulesHTML(g, false), g.c);
+    $('[data-tl]', app).onclick = () => tallySheet();
     const stop = g.play(body) || (() => {});
     cur = { g, stop };
   }
@@ -303,7 +334,7 @@
           <div class="ctext sm">${fill(pf ? dP() : dT(), ctx)}</div></div>`, '') +
           `<div class="btns"><button class="gb" data-ok>Gemacht ✓</button><button class="gb dark" data-no>Verweigert</button></div>`;
         $('[data-ok]', body).onclick = () => { toast(`${esc(p)} verteilt ${sips(pf ? 2 : 1)}`); i = (i + 1) % players.length; choose(); };
-        $('[data-no]', body).onclick = () => overlay(body, 'bad', '🥃', 'Feigling!', `${esc(p)} trinkt einen Shot.`, 'Nächster', () => { i = (i + 1) % players.length; choose(); });
+        $('[data-no]', body).onclick = () => overlay(body, 'bad', '🥃', 'Feigling!', `${esc(p)} trinkt einen Shot.`, 'Nächster', () => { addShot(p); i = (i + 1) % players.length; choose(); });
       }
       choose();
     },
@@ -390,7 +421,7 @@
             if (stage === 4) { vib([100, 60, 100]); overlay(body, 'good', '🎉', 'Ausgestiegen!', `${esc(players[pi])} ist durch – mit ${total} Schlücken.`, players.length > 1 ? 'Nächster Fahrer' : 'Nochmal', nextPlayer); }
             else render();
           } else {
-            const k = n2(st + 1); total += k; vib(300);
+            const k = n2(st + 1); total += k; vib(300); addSips(players[pi], k);
             overlay(body, 'bad', '🍺', 'Falsch!', `${esc(players[pi])} trinkt <b>${sipTxt(k)}</b>.<br>Zurück auf Anfang.`, 'Getrunken – nochmal', () => { cards = []; stage = 0; render(); });
           }
         }, 650);
@@ -455,7 +486,7 @@
       }
       function finish(win) {
         const rows = players.map((p, k) => {
-          const w = bets[k].s === win;
+          const w = bets[k].s === win; if (!w) addSips(p, bets[k].a);
           return `<div class="rrow ${w ? 'win' : ''}"><span>${esc(p)} ${bets[k].s}</span><span>${w ? 'verteilt ' + sipTxt(bets[k].a * 2) : 'trinkt ' + sipTxt(bets[k].a)}</span></div>`;
         }).join('');
         body.innerHTML = `<div class="tapzone" style="cursor:default"><div class="em" style="font-size:70px">🏆</div><div class="q">${win} gewinnt!</div>
@@ -559,6 +590,7 @@
           `<div class="btns"><button class="gb gold" data-o>Aufdecken!</button><button class="gb" data-b>${mx ? `Glauben (${sips(2)})` : 'Glauben & würfeln'}</button></div>`;
         $('[data-o]', body).onclick = () => reveal(prev);
         $('[data-b]', body).onclick = () => {
+          if (mx) addSips(players[pi], n2(2));
           if (mx) overlay(body, 'bad', '🍺', 'Mäxchen geglaubt', `${P(pi)} trinkt <b>${sips(2)}</b> und fängt neu an.`, 'Neue Runde', () => start('Neue Runde'));
           else roll();
         };
@@ -568,7 +600,7 @@
         const loser = honest ? pi : prev; const mx = claim === 21 || actual === 21;
         body.innerHTML = tapCard(body, `<span class="label">Aufgedeckt</span><div class="dice">${dieHTML(dice[0], 1)}${dieHTML(dice[1], 1)}</div><div class="q">${vName(actual)}</div>`, '');
         setTimeout(() => {
-          vib(250);
+          vib(250); addSips(players[loser], n2(mx ? 4 : 2));
           overlay(body, 'bad', honest ? '😇' : '🤥', honest ? 'Stimmt!' : 'Gelogen!',
             `Angesagt: ${vName(claim)}, gewürfelt: ${vName(actual)}.<br><span class="name">${P(loser)}</span> trinkt <b>${sips(mx ? 4 : 2)}</b>.`,
             'Neue Runde', () => { pi = loser; start(`${P(loser)} hat verloren`); });
@@ -606,7 +638,7 @@
         setTimeout(() => {
           if (c.r === old.r) { overlay(body, 'neutral', '🍀', 'Gleich!', `Alle außer ${p} trinken <b>${sips(2)}</b>.`, 'Weiter', () => { pi = (pi + 1) % players.length; render(); }); return; }
           if ((c.r > old.r) === up) { pile++; best = Math.max(best, pile); pi = (pi + 1) % players.length; vib(40); toast(`Richtig! Weiter an ${esc(players[pi])}`); render(); }
-          else { const k = sips(pile); vib(300); overlay(body, 'bad', '🍺', 'Falsch!', `${p} trinkt <b>${k}</b>.<br>Stapel zurück auf 1.`, 'Getrunken', () => { pile = 1; pi = (pi + 1) % players.length; render(); }); }
+          else { const k = sips(pile); vib(300); addSips(players[pi], n2(pile)); overlay(body, 'bad', '🍺', 'Falsch!', `${p} trinkt <b>${k}</b>.<br>Stapel zurück auf 1.`, 'Getrunken', () => { pile = 1; pi = (pi + 1) % players.length; render(); }); }
         }, 550);
       }
       render();
@@ -660,7 +692,7 @@
       function result(i) {
         const names = spies.map(s => esc(players[s])).join(' & ');
         vib(300);
-        if (spies.includes(i)) {
+        if (spies.includes(i)) { addSips(players[i], n2(4));
           overlay(body, 'good', '🎯', 'Erwischt!', `<span class="name">${esc(players[i])}</span> ist Spion und trinkt <b>${sips(4)}</b>.<br>Jetzt darf er das Wort raten …`, 'Wort zeigen', () =>
             overlay(body, 'neutral', '🔎', esc(word), `Richtig geraten? Dann trinken alle anderen <b>${sips(3)}</b>.${spies.length > 1 ? `<br>Zweiter Spion war: ${names}` : ''}`, 'Neue Runde', newRound));
         } else {
@@ -720,6 +752,7 @@
           const s = RAD[i];
           if (s.again) { mult = mult === 1 ? 2 : 3; overlay(body, 'neutral', '✖️', `Doppelt!`, `Nochmal drehen – das nächste Ergebnis zählt <b>×${mult}</b>.`, 'Nochmal drehen', render); return; }
           const m = mult; mult = 1;
+          const me = players[pi]; if (s.l === 'SHOT') addShot(me, m); else if (s.l === 'Trink 2') addSips(me, n2(2) * m); else if (s.l === 'Trink 4') addSips(me, n2(4) * m);
           const txt = m === 1 ? s.t() : s.l === 'SHOT' ? `<b>×${m}:</b> Du trinkst ${m} Shots. Viel Spaß.` : `<b>×${m}:</b> ${s.t().replace(/(\d+) Schl(uck|ücke)/g, (x, n) => sipTxt(+n * m))}`;
           overlay(body, s.l === 'SHOT' ? 'bad' : 'neutral', '🎡', s.l, `<span class="name">${esc(players[pi])}</span>: ${txt}`, 'Weitergeben', () => { pi = (pi + 1) % players.length; render(); });
         }, 4300);
@@ -756,11 +789,11 @@
         const name = esc(players[t]);
         body.innerHTML = tapCard(body, `<div class="ctext sm"><span class="name">${name}</span> wurde genannt.</div><div class="coin flipping">€</div><div class="csub">Münzwurf …</div>`, '');
         setTimeout(() => {
-          const kopf = Math.random() < 0.5; vib(150);
+          const kopf = Math.random() < 0.5; vib(150); if (kopf) addSips(players[t], n2(2));
           const next = () => { pi = (pi + 1) % players.length; hand(); };
           if (kopf) overlay(body, 'bad', '🗣️', 'Kopf – raus damit!', `Die Frage war:<br><b>„${esc(q)}“</b><br><br>${name} trinkt <b>${sips(2)}</b>.`, 'Nächste Runde', next);
-          else overlay(body, 'neutral', '🤫', 'Zahl – bleibt geheim', `${name}, willst du die Frage wissen? Dann trink <b>${sips(3)}</b>.`, 'Nicht wissen wollen', next, `Trinken & Frage sehen`, () =>
-            overlay(body, 'bad', '👀', 'Die Frage war', `<b>„${esc(q)}“</b>`, 'Nächste Runde', next));
+          else overlay(body, 'neutral', '🤫', 'Zahl – bleibt geheim', `${name}, willst du die Frage wissen? Dann trink <b>${sips(3)}</b>.`, 'Nicht wissen wollen', next, `Trinken & Frage sehen`, () => (addSips(players[t], n2(3)),
+            overlay(body, 'bad', '👀', 'Die Frage war', `<b>„${esc(q)}“</b>`, 'Nächste Runde', next)));
         }, 1600);
       }
       hand();
@@ -809,7 +842,7 @@
         let winner, loser, txt;
         if (early) { winner = other; loser = me; txt = `Fehlstart von <span class="name">${esc(players[me])}</span>! Er trinkt <b>${sips(4)}</b>.`; }
         else { winner = me; loser = other; txt = `<span class="name">${esc(players[me])}</span> war schneller. <span class="name">${esc(players[other])}</span> trinkt <b>${sips(3)}</b>.`; }
-        wins[players[winner]]++;
+        wins[players[winner]]++; addSips(players[loser], n2(early ? 4 : 3));
         const board = Object.entries(wins).sort((x, y) => y[1] - x[1]).map(([n, w]) => `${esc(n)} ${w}`).join(' · ');
         overlay(body, early ? 'bad' : 'good', early ? '🚫' : '⚡', early ? 'Fehlstart!' : 'Gewonnen!', `${txt}<br><small style="opacity:.75;font-size:14px">Siege: ${board}</small>`, 'Nächstes Duell', pair, 'Revanche', duel);
       }
@@ -868,7 +901,7 @@
         const cur = pyr[open - 1];
         pickPlayer('Wer wird angezweifelt?', i => {
           const has = hands[i].filter(c => c.r === cur.c.r).length;
-          vib(250);
+          vib(250); if (!has) addSips(players[i], n2((cur.row + 1) * 2));
           overlay(body, has ? 'good' : 'bad', has ? '😇' : '🤥', has ? 'Stimmt!' : 'Geblufft!',
             has ? `${esc(players[i])} hat ${has === 1 ? 'eine passende Karte' : has + ' passende Karten'}. Der Zweifler trinkt <b>${sips((cur.row + 1) * 2)}</b>.`
                 : `${esc(players[i])} hat <b>keine</b> passende Karte und trinkt <b>${sips((cur.row + 1) * 2)}</b>.`, 'Weiter', () => board());
