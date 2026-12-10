@@ -1,7 +1,7 @@
 /* Pegel – Trinkspiele zum Vorglühen */
 'use strict';
 (function () {
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -725,6 +725,45 @@
         }, 4300);
       }
       render();
+    },
+  });
+
+  // 13 ---------- Paranoia ----------
+  GAMES.push({
+    id: 'paranoia', name: 'Paranoia', em: '🤐', c: ['#1fd1c1', '#1a237e'], min: 3, mode: 'Handy rumgeben',
+    sub: 'Geheime Frage, laute Antwort. Willst du wissen, warum dein Name fiel?',
+    rules: () => [
+      'Das Handy geht <b>reihum</b>. Wer es hat, liest die Frage <b>still</b> – keiner sonst darf sie sehen.',
+      'Dann sagt er <b>laut nur einen Namen</b> aus der Runde und tippt ihn an. Die Frage bleibt geheim.',
+      `Jetzt kommt der Münzwurf: <b>Kopf</b> – die Frage wird verraten, der Genannte trinkt ${sips(2)}. <b>Zahl</b> – die Frage bleibt geheim.`,
+      `Bleibt sie geheim, darf der Genannte <b>${sips(3)} trinken</b>, um die Frage doch zu sehen. Sonst grübelt er den Rest des Abends.`,
+    ],
+    play(body) {
+      const draw = bag(PARANOIA); let pi = rnd(players.length), q;
+      function hand() {
+        q = draw();
+        body.innerHTML = tapCard(body, `<div class="pop"><span class="label">Handy an</span><div class="ctext"><span class="name">${esc(players[pi])}</span></div><div class="bomb">🤐</div><div class="csub">Nur du liest die Frage!</div></div>`, '') +
+          `<div class="btns one"><button class="gb gold" data-s>Frage zeigen</button></div>`;
+        $('[data-s]', body).onclick = ask;
+      }
+      function ask() {
+        body.innerHTML = `<div class="tapzone" style="cursor:default;flex:0 0 auto;padding:10px 0 16px"><span class="label rule">Geheim</span><div class="ctext sm">${esc(q)}</div></div>
+          <div class="q" style="font-size:17px;margin-bottom:8px">Sag laut einen Namen und tipp ihn an:</div>
+          <div class="scroll"><div class="rlist">${players.map((p, i) => i === pi ? '' : `<button class="rrow" data-v="${i}">${esc(p)}<span>👉</span></button>`).join('')}</div></div>`;
+        body.querySelectorAll('[data-v]').forEach(b => b.onclick = () => coin(+b.dataset.v));
+      }
+      function coin(t) {
+        const name = esc(players[t]);
+        body.innerHTML = tapCard(body, `<div class="ctext sm"><span class="name">${name}</span> wurde genannt.</div><div class="coin flipping">€</div><div class="csub">Münzwurf …</div>`, '');
+        setTimeout(() => {
+          const kopf = Math.random() < 0.5; vib(150);
+          const next = () => { pi = (pi + 1) % players.length; hand(); };
+          if (kopf) overlay(body, 'bad', '🗣️', 'Kopf – raus damit!', `Die Frage war:<br><b>„${esc(q)}“</b><br><br>${name} trinkt <b>${sips(2)}</b>.`, 'Nächste Runde', next);
+          else overlay(body, 'neutral', '🤫', 'Zahl – bleibt geheim', `${name}, willst du die Frage wissen? Dann trink <b>${sips(3)}</b>.`, 'Nicht wissen wollen', next, `Trinken & Frage sehen`, () =>
+            overlay(body, 'bad', '👀', 'Die Frage war', `<b>„${esc(q)}“</b>`, 'Nächste Runde', next));
+        }, 1600);
+      }
+      hand();
     },
   });
 

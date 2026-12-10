@@ -284,3 +284,28 @@ const SPION = [
   'Weihnachtsmarkt', 'Glühwein', 'Abi-Ball', 'Klassenfahrt', 'Bundeswehr', 'Baustelle', 'Kebab-Haus', 'Spielhalle', 'Wettbüro',
   'Bowling', 'Karaoke', 'Paintball', 'Kart-Bahn', 'Skiurlaub', 'Après-Ski', 'Freizeitpark', 'Zoo', 'Dönerspieß', 'Trampolinhalle',
 ];
+
+/* ---------- Paranoia: geheime Fragen, Antwort ist immer ein Name aus der Runde ---------- */
+const PARANOIA = [
+  'Wer hier hat den kleinsten?', 'Mit wessen Mutter würdest du am ehesten was anfangen?', 'Wer hier ist am schlechtesten im Bett?',
+  'Wer von uns wird als Erster Vater?', 'Wen hier würdest du als Frau daten?', 'Wer hier ist heimlich verliebt?',
+  'Wer hier hat den schlimmsten Körpergeruch?', 'Wer ist der größte Lügner der Runde?', 'Wer hier würde für Geld mit einem Mann schlafen?',
+  'Wer hier hat die heißeste Schwester?', 'Wem würdest du nie deine Freundin vorstellen?', 'Wer von uns hat die meisten Frauen gehabt?',
+  'Wer hier ist am geizigsten?', 'Wer von uns landet als Erster im Knast?', 'Wer hier hat am meisten Pornos geschaut?',
+  'Wem würdest du am wenigsten ein Geheimnis anvertrauen?', 'Wer hier kommt im Bett am schnellsten?', 'Wer ist der schlechteste Autofahrer?',
+  'Wer von uns ist am ehesten bisexuell?', 'Wer hier hat den peinlichsten Musikgeschmack?', 'Mit wem hier würdest du am ehesten in eine Schlägerei gehen?',
+  'Wer hier sieht nackt am besten aus?', 'Wessen Ex war die heißeste?', 'Wer hier wurde am häufigsten betrogen?',
+  'Wer hier würde seine Freundin am ehesten betrügen?', 'Wer ist der nervigste Betrunkene?', 'Wer hier würde heute Nacht am ehesten mit einer Hässlichen heimgehen?',
+  'Wen würdest du als Ersten aus der Gruppe werfen?', 'Wer hier hat die meisten Geheimnisse?', 'Wer von uns ist am ehesten ein Muttersöhnchen?',
+  'Wer hier ist am meisten auf Tinder unterwegs?', 'Wer hier hat am wenigsten Erfahrung mit Frauen?', 'Wem würdest du am ehesten eine reinhauen?',
+  'Wer hier hat den hässlichsten Penis? Geschätzt.', 'Wer würde als Erster nackt für Geld tanzen?', 'Wer hier ist am meisten Simp?',
+  'Wer hier hat schon mal eine Hässliche gehabt und es verheimlicht?', 'Wen würdest du mit auf eine einsame Insel nehmen?',
+  'Wer hier ist am ehesten noch Jungfrau im Kopf?', 'Wer hier würde am ehesten bei einer Datingshow mitmachen?', 'Wessen Mutter ist am heißesten?',
+  'Wer hier hat die schlechteste Frisur?', 'Wer von uns hat das peinlichste Insta?', 'Wer hier hat am ehesten schon mal einen Mann geküsst?',
+  'Wer hier trinkt am wenigsten und tut nur so?', 'Wer ist das größte Großmaul der Runde?', 'Wer hier wird mit 40 am fettesten sein?',
+  'Wen hier findest du heimlich am attraktivsten?', 'Wer hier würde für 1000 € seine Ex zurücknehmen?', 'Wer hier hat am meisten Angst vor Frauen?',
+  'Wer hier labert am meisten Scheiße über andere?', 'Wem hier würdest du am wenigsten Geld leihen?', 'Wer hier hat den schlechtesten Kleidungsstil?',
+  'Wer würde am ehesten auf OnlyFans Geld ausgeben?', 'Wer hier wäre der schlechteste Vater?', 'Wer hier würde am ehesten seine Freundin teilen?',
+  'Wen würdest du als Trauzeugen nehmen?', 'Wer hier ist am ehesten heimlich in eine von unseren Ex verliebt?', 'Wer hier stinkt nach dem Feiern am meisten?',
+  'Mit wem hier würdest du dir ein Bett teilen, wenn du müsstest?',
+];
