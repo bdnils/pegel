@@ -306,3 +306,16 @@ input { font: inherit; }
 .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
 .tg { padding: 10px; border-radius: 12px; background: rgba(0,0,0,.25); font-weight: 800; font-size: 14px; color: #8a82b8; }
 .tg.on { background: rgba(255,255,255,.12); color: #fff; }
+
+/* Wer bin ich: Querformat-Vollbild */
+.stirnfull { position: fixed; inset: 0; z-index: 40; background: linear-gradient(165deg, var(--c1), var(--c2)); overflow: hidden; touch-action: none; }
+.srot { position: absolute; left: 50%; top: 50%; transform-origin: 50% 50%; }
+.srot .stirn { position: absolute; inset: 0; }
+.scount { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+.scount b { font-size: 140px; font-weight: 900; line-height: 1; }
+.scount span { font-size: 26px; font-weight: 900; margin-top: 8px; }
+.scount small { font-size: 16px; font-weight: 800; opacity: .8; margin-top: 10px; }
+.srot .sx { position: absolute; top: 12px; right: 14px; width: 40px; height: 40px; border-radius: 12px; background: rgba(0,0,0,.2); font-size: 18px; z-index: 5; }
+.srot .stirn .sbar { left: 70px; right: 70px; top: 26px; }
+.srot .stirn .sscore { top: 44px; }
+.srot .stirn .sword { font-size: clamp(44px, 9vw, 84px); }

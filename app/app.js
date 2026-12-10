@@ -1,7 +1,7 @@
 /* Pegel – Trinkspiele zum Vorglühen */
 'use strict';
 (function () {
-  const VERSION = '1.12.0';
+  const VERSION = '1.13.0';
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -998,39 +998,82 @@
     id: 'stirn', name: 'Wer bin ich?', em: '🤔', c: ['#f7971e', '#d1295b'], min: 2, mode: 'Handy rumgeben',
     sub: 'Handy an die Stirn, die anderen erklären. 60 Sekunden.',
     rules: () => [
-      'Wer dran ist, hält das Handy <b>an die Stirn</b> – Bildschirm zu den anderen. Die anderen <b>erklären</b> den Begriff, ohne ihn zu sagen.',
-      '<b>Erraten?</b> Rechte Hälfte des Bildschirms antippen. <b>Keine Ahnung?</b> Linke Hälfte = überspringen.',
+      'Wer dran ist, hält das Handy <b>quer an die Stirn</b> – Bildschirm zu den anderen. Die anderen <b>erklären</b> den Begriff, ohne ihn zu sagen.',
+      '<b>Erraten?</b> Handy kurz <b>nach unten kippen</b> (Bildschirm zum Boden). <b>Keine Ahnung?</b> <b>Nach oben kippen</b> = überspringen. Danach wieder gerade halten.',
+      'Klappt das Kippen nicht, geht es auch per Tippen: rechte Hälfte = erraten, linke = weiter.',
       `Pro übersprungenem Begriff trinkt der Rater ${sips(1)}. Unter 4 Treffern zusätzlich ${sips(3)}.`,
       `Schafft er <b>8 oder mehr</b>, verteilt er ${sips(5)}. Dann geht das Handy an den Nächsten.`,
     ],
     play(body) {
       const draw = bag(STIRN); let pi = rnd(players.length), t1 = null, t2 = null;
       function ready() {
-        body.innerHTML = tapCard(body, `<div class="pop"><span class="label">Rater</span><div class="ctext"><span class="name">${esc(players[pi])}</span></div><div class="bomb">🤔</div><div class="csub">Handy an die Stirn, Bildschirm zu den anderen.<br>Rechts tippen = erraten · Links = weiter</div></div>`, '') +
+        body.innerHTML = tapCard(body, `<div class="pop"><span class="label">Rater</span><div class="ctext"><span class="name">${esc(players[pi])}</span></div><div class="bomb">🤔</div><div class="csub">Handy <b>quer</b> an die Stirn, Bildschirm zu den anderen.<br>⬇ Nach unten kippen = erraten<br>⬆ Nach oben kippen = weiter</div></div>`, '') +
           `<div class="btns one"><button class="gb gold" data-go>Start (60 Sek.)</button></div>`;
         $('[data-go]', body).onclick = countdown;
       }
+      // --- Querformat + Kippen: Handy quer an die Stirn, nach unten kippen = erraten, nach oben = weiter ---
+      let full = null, frame = null, rot = 90, zf = 0, armed = false, lastAct = 0, onTilt = null, sensor = false;
+      function setRot(r) {
+        if (window.innerWidth > window.innerHeight) r = 0;
+        rot = r; if (!frame) return;
+        const W = window.innerWidth, H = window.innerHeight, land = r !== 0;
+        frame.style.width = (land ? H : W) + 'px'; frame.style.height = (land ? W : H) + 'px';
+        frame.style.transform = `translate(-50%, -50%) rotate(${r}deg)`;
+      }
+      function motion(e) {
+        const g = e.accelerationIncludingGravity; if (!g || g.z == null) return;
+        sensor = true; zf = zf * 0.6 + g.z * 0.4;
+        if (Math.abs(g.x || 0) > 6) { const r = g.x > 0 ? 90 : -90; if (r !== rot) setRot(r); }
+        if (!onTilt) return;
+        if (Math.abs(zf) < 3.5) armed = true;
+        else if (armed && Math.abs(zf) > 7 && Date.now() - lastAct > 500) { armed = false; lastAct = Date.now(); onTilt(zf < 0); }
+      }
+      function openFull(html) {
+        if (!full) {
+          full = document.createElement('div'); full.className = 'stirnfull';
+          full.style.setProperty('--c1', '#f7971e'); full.style.setProperty('--c2', '#d1295b');
+          full.innerHTML = '<div class="srot"></div>'; document.body.appendChild(full);
+          frame = $('.srot', full); window.addEventListener('devicemotion', motion); window.addEventListener('resize', onResize);
+        }
+        frame.innerHTML = html; setRot(rot);
+      }
+      const onResize = () => setRot(rot);
+      function closeFull() {
+        window.removeEventListener('devicemotion', motion); window.removeEventListener('resize', onResize);
+        if (full) full.remove(); full = frame = null; onTilt = null;
+      }
       function countdown() {
         let c = 3;
-        const tick = () => { if (c === 0) return run(); body.innerHTML = tapCard(body, `<div class="ctext" style="font-size:120px">${c}</div><div class="csub">Handy an die Stirn!</div>`, ''); beep(700, 0.08); c--; t1 = setTimeout(tick, 900); };
+        const tick = () => {
+          if (c === 0) return run();
+          openFull(`<div class="scount"><b>${c}</b><span>Handy quer an die Stirn!</span><small>⬇ nach unten kippen = erraten · ⬆ nach oben kippen = weiter</small></div><button class="sx" data-q>✕</button>`);
+          $('[data-q]', frame).onclick = () => { clearTimeout(t1); closeFull(); ready(); };
+          beep(700, 0.08); c--; t1 = setTimeout(tick, 1000);
+        };
         tick();
       }
       function run() {
         const ok = [], skip = []; let word = draw(), end = Date.now() + 60000;
-        body.innerHTML = `<div class="stirn"><div class="sbar"><i></i></div><div class="sword"></div><div class="shalf l" data-s="0"><span>‹ weiter</span></div><div class="shalf r" data-s="1"><span>erraten ✓</span></div><div class="sscore"></div></div>`;
-        const W = $('.sword', body), bar = $('.sbar i', body), sc = $('.sscore', body), st = $('.stirn', body);
+        openFull(`<div class="stirn"><div class="sbar"><i></i></div><div class="sscore"></div><div class="sword"></div>
+          <div class="shalf l" data-s="0"><span>⬆ kippen = weiter</span></div><div class="shalf r" data-s="1"><span>⬇ kippen = erraten</span></div><button class="sx" data-q>✕</button></div>`);
+        const W = $('.sword', frame), bar = $('.sbar i', frame), sc = $('.sscore', frame), st = $('.stirn', frame);
         const show = () => { W.textContent = word; W.classList.remove('pop'); void W.offsetWidth; W.classList.add('pop'); sc.textContent = `✓ ${ok.length}   ✗ ${skip.length}`; };
-        show(); beep(1000, 0.12);
-        body.querySelectorAll('[data-s]').forEach(h => h.addEventListener('pointerdown', e => {
-          e.preventDefault(); if (Date.now() > end) return;
-          const good = h.dataset.s === '1'; (good ? ok : skip).push(word);
+        let busy = false;
+        function act(good) {
+          if (Date.now() > end || busy) return;
+          busy = true; (good ? ok : skip).push(word); sc.textContent = `✓ ${ok.length}   ✗ ${skip.length}`;
           st.classList.remove('flash-ok', 'flash-no'); void st.offsetWidth; st.classList.add(good ? 'flash-ok' : 'flash-no');
-          good ? (beep(1300, 0.1), vib(40)) : (beep(300, 0.15), vib(120));
-          word = draw(); show();
-        }));
+          W.textContent = good ? 'Richtig!' : 'Weiter!';
+          good ? (beep(1300, 0.1), beep(1700, 0.12, 0.1, 'sine'), vib(40)) : (beep(300, 0.18), vib(150));
+          setTimeout(() => { busy = false; if (Date.now() <= end) { word = draw(); show(); } }, 550);
+        }
+        onTilt = act; armed = false; zf = 0;
+        show(); beep(1000, 0.12);
+        frame.querySelectorAll('[data-s]').forEach(h => h.addEventListener('pointerdown', e => { e.preventDefault(); act(h.dataset.s === '1'); }));
+        $('[data-q]', frame).onclick = () => { clearTimeout(t2); closeFull(); ready(); };
         const loop = () => {
           const left = end - Date.now(); bar.style.width = Math.max(0, left / 600) + '%';
-          if (left <= 0) return done(ok, skip);
+          if (left <= 0) { closeFull(); return done(ok, skip); }
           if (left < 5000 && Math.floor(left / 1000) !== Math.floor((left + 100) / 1000)) beep(900, 0.05);
           t2 = setTimeout(loop, 100);
         };
@@ -1044,7 +1087,7 @@
         overlay(body, ok.length >= 8 ? 'good' : 'bad', ok.length >= 8 ? '🧠' : '🍺', 'Zeit um!', txt + (skip.length ? `<br><small style="opacity:.75;font-size:14px">Verpasst: ${skip.slice(0, 6).map(esc).join(', ')}</small>` : ''), 'Nächster Rater', () => { pi = (pi + 1) % players.length; ready(); });
       }
       ready();
-      return () => { clearTimeout(t1); clearTimeout(t2); };
+      return () => { clearTimeout(t1); clearTimeout(t2); closeFull(); };
     },
   });
 
