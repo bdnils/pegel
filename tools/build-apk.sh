@@ -10,7 +10,7 @@ cp app/index.html app/style.css app/data.js app/app.js app/icon.png www/
 cp -r app/fonts www/
 cp node_modules/@capacitor/core/dist/capacitor.js www/cap/core.js
 TAGS='<script src="cap/core.js"></script>'
-for p in app status-bar share filesystem; do
+for p in app status-bar share filesystem browser; do
   [ -f node_modules/@capacitor/$p/dist/plugin.js ] || continue
   cp node_modules/@capacitor/$p/dist/plugin.js www/cap/$p.js
   TAGS="$TAGS<script src=\"cap/$p.js\"></script>"
@@ -27,6 +27,8 @@ sed -i 's#<item name="windowNoTitle">true</item>#<item name="windowNoTitle">true
 MAN=android/app/src/main/AndroidManifest.xml
 sed -i 's#\(<uses-permission android:name="android.permission.INTERNET" />\)#\1\n    <uses-permission android:name="android.permission.VIBRATE" />#' $MAN
 sed -i 's#<activity#<activity android:screenOrientation="portrait"#' $MAN
+sed -i 's#</activity>#    <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <category android:name="android.intent.category.BROWSABLE" />\n                <data android:scheme="pegel" android:host="callback" />\n            </intent-filter>\n        </activity>#' $MAN
+grep -q 'android:scheme="pegel"' $MAN
 V=$(node -p "require('./package.json').version")
 sed -i "s/versionCode [0-9]\+/versionCode $VC/; s/versionName \"[^\"]*\"/versionName \"$V\"/" android/app/build.gradle
 npx cap sync android >/dev/null

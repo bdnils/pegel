@@ -1,7 +1,7 @@
 /* Pegel – Trinkspiele zum Vorglühen */
 'use strict';
 (function () {
-  const VERSION = '1.14.0';
+  const VERSION = '1.15.0';
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -158,7 +158,7 @@
   // ---------- Native Hülle ----------
   const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   const PL = {};
-  if (NATIVE) ['App', 'StatusBar', 'Share', 'Filesystem'].forEach(n => {
+  if (NATIVE) ['App', 'StatusBar', 'Share', 'Filesystem', 'Browser'].forEach(n => {
     const C0 = window.Capacitor;
     if (C0.Plugins && C0.Plugins[n]) PL[n] = C0.Plugins[n];
     else if (C0.registerPlugin) { try { PL[n] = C0.registerPlugin(n); } catch (e) { /* fehlt */ } }
@@ -1287,13 +1287,220 @@
     },
   });
 
+  // 20 ---------- Song-Quiz (Spotify) ----------
+  // Spotify Web API mit PKCE-Login. Spielt über die Spotify-App des Handys (Premium nötig).
+  const SP = {
+    id: 'e0e3c466fcd04f58922b3f124af15730',
+    scope: 'user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative user-library-read',
+    tok: store.get('sp', null),
+    mock: store.get('spmock', false),
+    redirect() { return NATIVE ? 'pegel://callback' : location.origin + location.pathname; },
+    b64(u8) { return btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
+    async login() {
+      const v = this.b64(crypto.getRandomValues(new Uint8Array(48)));
+      const ch = this.b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))));
+      const st = this.b64(crypto.getRandomValues(new Uint8Array(12)));
+      store.set('spv', { v, st, r: this.redirect() });
+      const u = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({ client_id: this.id, response_type: 'code', redirect_uri: this.redirect(), code_challenge_method: 'S256', code_challenge: ch, state: st, scope: this.scope, show_dialog: 'true' });
+      if (NATIVE && PL.Browser) PL.Browser.open({ url: u }); else location.href = u;
+    },
+    async tokenCall(params) {
+      const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: this.id, ...params }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.access_token) throw new Error('Login fehlgeschlagen: ' + (j.error_description || j.error || r.status));
+      this.tok = { a: j.access_token, r: j.refresh_token || (this.tok && this.tok.r), e: Date.now() + (j.expires_in - 60) * 1000 };
+      store.set('sp', this.tok);
+    },
+    async finish(url) {
+      const q = new URL(url).searchParams, s = store.get('spv', null);
+      if (NATIVE && PL.Browser) PL.Browser.close().catch(() => {});
+      if (q.get('error')) throw new Error(q.get('error') === 'access_denied' ? 'Spotify-Anmeldung abgebrochen.' : 'Spotify: ' + q.get('error'));
+      if (!s || q.get('state') !== s.st) throw new Error('Anmeldung passt nicht zusammen – bitte nochmal.');
+      await this.tokenCall({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: s.r, code_verifier: s.v });
+      store.set('spv', null);
+    },
+    logout() { this.tok = null; store.set('sp', null); },
+    async api(path, opt = {}, retry = true) {
+      if (this.mock) return mockSpotify(path, opt);
+      if (!this.tok) throw Object.assign(new Error('Nicht mit Spotify verbunden.'), { st: 401 });
+      if (Date.now() > this.tok.e && this.tok.r) await this.tokenCall({ grant_type: 'refresh_token', refresh_token: this.tok.r });
+      const r = await fetch('https://api.spotify.com/v1' + path, { method: opt.method || 'GET', headers: { Authorization: 'Bearer ' + this.tok.a, ...(opt.body ? { 'Content-Type': 'application/json' } : {}) }, body: opt.body ? JSON.stringify(opt.body) : undefined });
+      if (r.status === 401 && retry && this.tok.r) { this.tok.e = 0; return this.api(path, opt, false); }
+      if (r.status === 204 || r.status === 202) return null;
+      const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { /* kein JSON */ }
+      if (!r.ok) { const m = (j && j.error && (j.error.message || j.error.reason)) || r.status; throw Object.assign(new Error(String(m)), { st: r.status, reason: j && j.error && j.error.reason }); }
+      return j;
+    },
+    track(t) {
+      if (!t || t.type !== 'track' || t.is_local || !t.uri) return null;
+      return { uri: t.uri, name: t.name, by: (t.artists || []).map(a => a.name).join(', '), year: ((t.album && t.album.release_date) || '').slice(0, 4), img: t.album && t.album.images && t.album.images.length ? t.album.images[0].url : '', ms: t.duration_ms || 180000 };
+    },
+    async myPlaylists() {
+      const me = await this.api('/me'), out = [];
+      for (let off = 0; off < 200; off += 50) {
+        const j = await this.api(`/me/playlists?limit=50&offset=${off}`);
+        (j.items || []).forEach(p => { if (p && (p.owner && p.owner.id === me.id || p.collaborative)) out.push({ id: p.id, name: p.name, n: ((p.items || p.tracks) || {}).total || 0 }); });
+        if (!j.next) break;
+      }
+      return out.filter(p => p.n > 0);
+    },
+    async playlist(id) {
+      const out = [];
+      for (let off = 0; off < 600; off += 100) {
+        const j = await this.api(`/playlists/${id}/items?limit=100&offset=${off}`);
+        (j.items || []).forEach(e => { const t = this.track(e && (e.item || e.track)); if (t) out.push(t); });
+        if (!j.next) break;
+      }
+      return out;
+    },
+    async liked() {
+      const out = [];
+      for (let off = 0; off < 400; off += 50) {
+        const j = await this.api(`/me/tracks?limit=50&offset=${off}`);
+        (j.items || []).forEach(e => { const t = this.track(e && (e.item || e.track)); if (t) out.push(t); });
+        if (!j.next) break;
+      }
+      return out;
+    },
+    async search(q) {
+      const offs = shuffle([0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 140]).slice(0, 7), out = [], seen = new Set();
+      for (const off of offs) {
+        const j = await this.api(`/search?type=track&limit=10&offset=${off}&q=${encodeURIComponent(q)}`);
+        ((j.tracks && j.tracks.items) || []).forEach(x => { const t = this.track(x); if (t && !seen.has(t.name + t.by)) { seen.add(t.name + t.by); out.push(t); } });
+      }
+      return out;
+    },
+    async device() {
+      const j = await this.api('/me/player/devices'), d = (j && j.devices) || [];
+      return d.find(x => x.is_active) || d.find(x => x.type === 'Smartphone') || d[0] || null;
+    },
+    play(dev, t, pos) { return this.api(`/me/player/play?device_id=${dev.id}`, { method: 'PUT', body: { uris: [t.uri], position_ms: pos } }); },
+    pause(dev) { return this.api(`/me/player/pause${dev ? '?device_id=' + dev.id : ''}`, { method: 'PUT' }); },
+    resume(dev) { return this.api(`/me/player/play?device_id=${dev.id}`, { method: 'PUT' }); },
+  };
+  // Testmodus ohne Spotify (localStorage pegel.spmock = true)
+  function mockSpotify(path) {
+    const T = (n, by, y) => ({ type: 'track', uri: 'spotify:track:' + n.length, name: n, artists: [{ name: by }], album: { release_date: y + '-01-01', images: [] }, duration_ms: 200000 });
+    const tr = [T('Layla', 'DJ Robin & Schürze', 2022), T('Mr. Brightside', 'The Killers', 2004), T('Wonderwall', 'Oasis', 1995), T('Atemlos durch die Nacht', 'Helene Fischer', 2013), T('Sweet Caroline', 'Neil Diamond', 1969)];
+    if (path === '/me') return Promise.resolve({ id: 'me' });
+    if (path.startsWith('/me/playlists')) return Promise.resolve({ items: [{ id: 'p1', name: 'Vorglühen Bangers', owner: { id: 'me' }, items: { total: 5 } }], next: null });
+    if (path.startsWith('/playlists/') || path.startsWith('/me/tracks')) return Promise.resolve({ items: tr.map(t => ({ item: t })), next: null });
+    if (path.startsWith('/search')) return Promise.resolve({ tracks: { items: tr } });
+    if (path === '/me/player/devices') return Promise.resolve({ devices: [{ id: 'd1', name: 'Handy', type: 'Smartphone', is_active: true }] });
+    return Promise.resolve(null);
+  }
+  const SAUFHYMNE = /layla|joana|mama laudaaa|zehn nackte|skandal im sperrbezirk|cordula gr|atemlos|helikopter 117|resi|mallorca|sweet caroline|country roads|stern des s|bumsbar|dicke titten|olivia|ein stern/i;
+  const DECADES = [['80er', 'year:1980-1989'], ['90er', 'year:1990-1999'], ['2000er', 'year:2000-2009'], ['2010er', 'year:2010-2019'], ['Aktuell', 'year:2021-2026'], ['Deutschrap', 'genre:"german hip hop"'], ['Schlager & Malle', 'genre:schlager']];
+
+  GAMES.push({
+    id: 'songquiz', name: 'Song-Quiz', em: '🎵', c: ['#7FA4FF', '#1C1A17'], min: 2, mode: 'Alle raten',
+    sub: 'Spotify spielt, ihr ratet. Wer’s nicht erkennt, trinkt.',
+    rules: () => [
+      'Braucht <b>Spotify Premium</b> und die <b>Spotify-App</b> auf dem Handy. Einmal anmelden, dann eine <b>Quelle</b> wählen: eure Playlist, Lieblingssongs oder ein Jahrzehnt-Mix.',
+      'Ein Song läuft an, Titel bleibt geheim. <b>Song erkennen:</b> Wer Titel oder Interpret zuerst laut ruft, hat ihn. Danach antippen, wer es wusste – alle anderen trinken ' + sips(2) + '.',
+      '<b>Jahr raten:</b> Reihum sagt jeder eine Jahreszahl. Pro 3 Jahre daneben 1 Schluck (max. 5). Genau getroffen = Shot verteilen.',
+      '<b>Weitersingen:</b> Die Musik stoppt plötzlich. Wer richtig weitersingt, verteilt ' + sips(2) + '. Wer schweigt oder Quatsch singt, trinkt ' + sips(3) + '.',
+      'Läuft eine <b>Saufhymne</b> (Layla, Joana & Co.), trinken alle ' + sips(2) + ' extra.',
+    ],
+    play(body) {
+      let dev = null, list = [], draw = null, n = 0, alive = true, timer = null, t = null, kind = 'titel';
+      const kinds = bag(['titel', 'titel', 'titel', 'titel', 'jahr', 'jahr', 'weiter', 'weiter']);
+      const KL = { titel: 'Song erkennen', jahr: 'Jahr raten', weiter: 'Weitersingen' };
+      const msg = (label, text, btns) => { if (!alive) return; body.innerHTML = tapCard(body, `<div class="pop"><span class="label">${label}</span><div class="ctext sm">${text}</div></div>`, '') + `<div class="btns ${btns.length === 1 ? 'one' : ''}">${btns.map((b, i) => `<button class="gb ${i === 0 ? 'gold' : ''}" data-b="${i}">${b[0]}</button>`).join('')}</div>`; btns.forEach((b, i) => { $(`[data-b="${i}"]`, body).onclick = b[1]; }); };
+      const fail = e => msg('Hoppla', esc(e.message || String(e)), [['Nochmal', start], ['Abmelden', () => { SP.logout(); start(); }]]);
+      const loading = txt => { if (alive) body.innerHTML = tapCard(body, `<div class="pop"><span class="label">Spotify</span><div class="eq"><i></i><i></i><i></i><i></i><i></i></div><div class="csub">${txt}</div></div>`, ''); };
+
+      function start() {
+        if (!SP.tok && !SP.mock) return msg('Spotify verbinden', 'Meldet euch einmal mit dem Spotify-Konto an, das auf diesem Handy läuft (Premium).<div class="csub">Danach öffnet sich Pegel wieder von selbst.</div>', [['Mit Spotify anmelden', () => { SP.login().catch(fail); loading('Warte auf Spotify …'); }]]);
+        sources();
+      }
+      async function sources() {
+        loading('Lade eure Playlists …');
+        let pls = [];
+        try { pls = await SP.myPlaylists(); } catch (e) { if (e.st === 401 || e.st === 403) { SP.logout(); return fail(e); } }
+        if (!alive) return;
+        body.innerHTML = `<div class="q">Welche Musik?</div><div class="qsub">Eigene Playlists, Lieblingssongs oder ein Mix</div>
+          <div class="scroll"><div class="rlist" style="margin-top:12px">
+          <button class="rrow" data-s="liked"><span>Meine Lieblingssongs</span><span>♥</span></button>
+          ${pls.map((p, i) => `<button class="rrow" data-s="p${i}"><span>${esc(p.name)}</span><span class="stat">${p.n}</span></button>`).join('')}
+          ${DECADES.map((d, i) => `<button class="rrow mix" data-s="d${i}"><span>Mix: ${d[0]}</span><span>🎲</span></button>`).join('')}
+          </div></div>`;
+        body.querySelectorAll('[data-s]').forEach(b => b.onclick = () => load(b.dataset.s, pls));
+      }
+      async function load(s, pls) {
+        loading('Songs werden gemischt …');
+        try {
+          list = s === 'liked' ? await SP.liked() : s[0] === 'p' ? await SP.playlist(pls[+s.slice(1)].id) : await SP.search(DECADES[+s.slice(1)][1]);
+          if (!alive) return;
+          if (list.length < 3) return msg('Zu wenig Songs', 'Da sind kaum abspielbare Songs drin. Nehmt eine andere Quelle.<div class="csub">Spotify erlaubt nur <b>eigene</b> Playlists – fertige Spotify-Playlists gehen leider nicht.</div>', [['Andere Quelle', sources]]);
+          draw = bag(list); findDevice();
+        } catch (e) { fail(e); }
+      }
+      async function findDevice() {
+        loading('Suche euer Handy bei Spotify …');
+        try { dev = await SP.device(); } catch (e) { return fail(e); }
+        if (!alive) return;
+        if (!dev) return msg('Spotify schläft', 'Öffnet kurz die <b>Spotify-App</b>, spielt irgendeinen Song an und pausiert ihn wieder. Dann zurück zu Pegel.', [['Nochmal suchen', findDevice], ['Spotify öffnen', () => { try { location.href = 'spotify:'; } catch (e) { /* egal */ } }]]);
+        round();
+      }
+      async function round() {
+        clearTimeout(timer); t = draw(); n++; kind = kinds();
+        loading('Song läuft gleich …');
+        try { await SP.play(dev, t, Math.round(t.ms * (0.2 + Math.random() * 0.3))); }
+        catch (e) {
+          if (e.st === 404) return findDevice();
+          if (e.st === 403) return fail(new Error('Spotify sagt nein: Abspielen geht nur mit Premium (' + e.message + ').'));
+          return fail(e);
+        }
+        if (!alive) return;
+        const txt = { titel: 'Wer erkennt den Song? <b>Titel oder Interpret</b> laut reinrufen!', jahr: 'Aus welchem <b>Jahr</b> ist der Song? Reihum sagt jeder eine Jahreszahl.', weiter: 'Gut zuhören – gleich <b>stoppt</b> die Musik. Dann weitersingen!' }[kind];
+        body.innerHTML = `<div class="count">Song ${n}</div>` + tapCard(body, `<div class="pop"><span class="label">${KL[kind]}</span><div class="eq"><i></i><i></i><i></i><i></i><i></i></div><div class="ctext sm">${txt}</div>${kind === 'jahr' ? `<div class="csub"><span class="name">${esc(pickPlayers().p)}</span> fängt an</div>` : ''}</div>`, '') +
+          `<div class="btns"><button class="gb" data-skip>Anderer Song</button><button class="gb gold" data-rev>Auflösen</button></div>`;
+        $('[data-skip]', body).onclick = round;
+        $('[data-rev]', body).onclick = reveal;
+        if (kind === 'weiter') timer = setTimeout(() => { if (!alive) return; SP.pause(dev).catch(() => {}); vib([100, 50, 100]); const eq = $('.eq', body); if (eq) eq.classList.add('off'); const c = $('.ctext', body); if (c) c.innerHTML = '<b>STOPP!</b> Wer singt weiter?'; }, 9000 + rnd(7000));
+      }
+      function reveal() {
+        clearTimeout(timer); vib(60);
+        if (kind === 'weiter') SP.resume(dev).catch(() => {});
+        const hymn = SAUFHYMNE.test(t.name + ' ' + t.by);
+        const rule = { titel: 'Wer hatte ihn? Antippen – alle anderen trinken <b>' + sips(2) + '</b>.', jahr: `Pro 3 Jahre daneben <b>1 Schluck</b> (max. 5). Genau getroffen: <b>Shot verteilen</b>.`, weiter: `Richtig weitergesungen: verteilt <b>${sips(2)}</b>. Falsch oder still: <b>${sips(3)}</b>.` }[kind];
+        body.innerHTML = `<div class="count">Song ${n}</div>` + tapCard(body, `<div class="pop"><span class="label">${KL[kind]}</span>
+          ${t.img ? `<img class="sqcover" src="${esc(t.img)}" alt="">` : ''}
+          <div class="ctext">${esc(t.name)}</div><div class="qsub" style="margin-top:4px">${esc(t.by)}${t.year ? ' · ' + t.year : ''}</div>
+          ${hymn ? `<div class="csub"><b>Saufhymne!</b> Alle trinken ${sips(2)}.</div>` : ''}
+          <div class="csub">${rule}</div>
+          ${kind === 'titel' ? `<div class="chips sqpick">${players.map((p, i) => `<button class="chip" data-p="${i}"><b>${esc(p[0].toUpperCase())}</b>${esc(p)}</button>`).join('')}</div>` : ''}</div>`, '') +
+          `<div class="btns one"><button class="gb gold" data-next>Nächster Song</button></div>`;
+        body.querySelectorAll('[data-p]').forEach(b => b.onclick = () => b.classList.toggle('on'));
+        $('[data-next]', body).onclick = () => {
+          if (hymn) players.forEach(p => addSips(p, n2(2)));
+          if (kind === 'titel') {
+            const ok = new Set([...body.querySelectorAll('[data-p].on')].map(b => players[+b.dataset.p]));
+            const lose = players.filter(p => !ok.has(p)); lose.forEach(p => addSips(p, n2(2)));
+            if (!ok.size) toast('Keiner wusste es – alle trinken!');
+            else if (lose.length) toast(`${lose.join(', ')} trinken ${sipTxt(n2(2))}`);
+          }
+          round();
+        };
+      }
+      start();
+      return () => { alive = false; clearTimeout(timer); if (dev) SP.pause(dev).catch(() => {}); };
+    },
+  });
+  // Rückkehr vom Spotify-Login (Web: ?code=… in der Adresse, App: pegel://callback)
+  function spotifyReturn(url) {
+    SP.finish(url).then(() => { toast('Mit Spotify verbunden'); const g = GAMES.find(x => x.id === 'songquiz'); if (screen === 'game' && cur && cur.g === g) { quitGame(); } startGame(g); })
+      .catch(e => toast(e.message || 'Spotify-Login fehlgeschlagen'));
+  }
+
   // ---------- Look: feste Farbe + eigenes Icon pro Spiel ----------
   // [Hintergrund, Schrift: d = dunkel, l = hell]
   const PAL = {
     vorgluehen: ['#FF5A1F', 'd'], nie: ['#FF8FB8', 'd'], wwe: ['#2EC4B6', 'd'], wop: ['#E23B2E', 'l'], rof: ['#FFC53D', 'd'],
     bus: ['#2F5BEA', 'l'], pferde: ['#1E9E55', 'l'], bombe: ['#A9B4BE', 'd'], maexchen: ['#7D4CE8', 'l'], hot: ['#FF9F1C', 'd'],
     spion: ['#C8B6FF', 'd'], rad: ['#FF4F8B', 'd'], paranoia: ['#B9E04A', 'd'], reaktion: ['#FFE14D', 'd'], pyramide: ['#C2461A', 'l'],
-    schaetzen: ['#62C6F0', 'd'], stirn: ['#F46A55', 'd'], roulette: ['#D4B48C', 'd'], saufjack: ['#0F7B4A', 'l'],
+    schaetzen: ['#62C6F0', 'd'], stirn: ['#F46A55', 'd'], roulette: ['#D4B48C', 'd'], saufjack: ['#0F7B4A', 'l'], songquiz: ['#7FA4FF', 'd'],
   };
   GAMES.forEach(g => { const c = PAL[g.id] || ['#FF5A1F', 'd']; g.c = [c[0], c[1] === 'd' ? '#1C1A17' : '#FFF7EA']; });
   const IC = {
@@ -1316,6 +1523,7 @@
     stirn: '<path d="M16 17a8 8 0 1 1 11 7c-2 1-3 3-3 6v2"/><path d="M24 39h0"/>',
     roulette: '<path d="M13 10h22l-3 30H16z"/><path d="M19 20l10 10M29 20 19 30"/>',
     saufjack: '<rect x="6" y="11" width="20" height="28" rx="3" transform="rotate(-10 16 25)"/><rect x="22" y="9" width="20" height="28" rx="3" transform="rotate(8 32 23)"/><path d="M32 18c3 3 4 5 0 9-4-4-3-6 0-9z"/>',
+    songquiz: '<path d="M18 36V11l22-5v25"/><circle cx="12" cy="36" r="6"/><circle cx="34" cy="31" r="6"/><path d="M18 18l22-5"/>',
     beer: '<path d="M12 14h20v24a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4z"/><path d="M32 19h4a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4h-4"/><path d="M12 14c0-4 3-6 6-6 1-2 3-3 5-3s5 2 5 4c3 0 4 2 4 5"/><path d="M18 22v12M26 22v12"/>',
     info: '<circle cx="24" cy="24" r="17"/><path d="M24 22v11M24 15h0"/>',
     dice: '<rect x="8" y="8" width="32" height="32" rx="7"/><path d="M17 17h0M31 31h0M24 24h0"/>',
@@ -1333,6 +1541,7 @@
         PL.StatusBar.setStyle({ style: 'LIGHT' }).catch(() => {});
       }
     } catch (e) { /* egal */ }
+    if (PL.App) PL.App.addListener('appUrlOpen', e => { if (e && e.url && e.url.startsWith('pegel://callback')) spotifyReturn(e.url); });
     if (PL.App) PL.App.addListener('backButton', () => {
       if (modalOpen) return closeModal();
       if (screen === 'game') return quitGame();
@@ -1342,6 +1551,7 @@
   }
   nativeSetup();
   renderHome();
+  if (!NATIVE && /[?&](code|error)=/.test(location.search) && store.get('spv', null)) { const u = location.href; history.replaceState(null, '', location.pathname); spotifyReturn(u); }
   if (!store.get('seen18', false)) {
     sheet(`<div class="sheet-hero" style="--c1:#D63A2B;--fg:#FFF7EA"><span class="stamp" style="color:#FFF7EA;border-color:#FFF7EA;font-size:34px">18+</span><div><small>Kurz vorab</small><h2>Nur ab 18</h2></div></div>
       <div class="sheet-body"><ol><li>Pegel ist ein Trinkspiel für Erwachsene. Fragen und Aufgaben sind teilweise <b>spicy</b>.</li>

@@ -365,3 +365,16 @@ input { font: inherit; }
 .bon-bar { height: 56px; margin: 16px 10px 8px; background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 4px, var(--ink) 4px 7px, transparent 7px 9px, var(--ink) 9px 10px, transparent 10px 14px); }
 .bon-f { text-align: center; font-size: 12px; line-height: 1.5; }
 .bon::after { content: 'BEZAHLT'; position: absolute; top: 26px; right: 14px; font-family: var(--display); font-size: 26px; color: var(--red); border: 3px solid var(--red); padding: 0 8px; transform: rotate(-14deg); opacity: .85; }
+
+/* Song-Quiz */
+.eq { display: flex; gap: 7px; align-items: flex-end; justify-content: center; height: 64px; margin: 6px 0 16px; }
+.eq i { width: 12px; height: 100%; background: var(--ink); border-radius: 3px; transform-origin: bottom; animation: eq .8s ease-in-out infinite alternate; }
+.eq i:nth-child(2) { animation-delay: -.25s; background: var(--red); } .eq i:nth-child(3) { animation-delay: -.5s; } .eq i:nth-child(4) { animation-delay: -.12s; background: var(--red); } .eq i:nth-child(5) { animation-delay: -.38s; }
+.eq.off i { animation-play-state: paused; opacity: .35; }
+@keyframes eq { from { transform: scaleY(.15); } to { transform: scaleY(1); } }
+.sqcover { width: 150px; height: 150px; object-fit: cover; border: var(--bd); border-radius: 10px; box-shadow: var(--sh); margin: 0 auto 14px; display: block; transform: rotate(2deg); }
+.sqpick { justify-content: center; margin-top: 14px; }
+.sqpick .chip { font-size: 14px; }
+.sqpick .chip.on { background: var(--green); color: #fff; }
+.rrow.mix { background: #fff; border-style: dashed; box-shadow: none; }
+.rrow .stat { font-size: 11px; padding: 2px 8px; }
