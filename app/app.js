@@ -24,9 +24,21 @@
   const n2 = n => Math.max(1, Math.round(n * haerte));
   const sipTxt = k => k === 1 ? '1 Schluck' : k + ' Schlücke';
   const sips = n => sipTxt(n2(n));
+  /** fair: wer länger nicht dran war, kommt eher dran (nie zweimal hintereinander derselbe als Erster) */
+  const picked = {}; let lastP = null;
+  function fairPick(pool) {
+    const w = pool.map(n => (n === lastP ? 0.05 : 1) * Math.pow(3, -(picked[n] || 0) + Math.min(...pool.map(m => picked[m] || 0))));
+    let r = Math.random() * w.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) return pool[i]; }
+    return pool[pool.length - 1];
+  }
   function pickPlayers(exclude) {
-    const pool = shuffle(players.filter(p => p !== exclude));
-    return { p: pool[0] || 'Jemand', p2: pool[1] || pool[0] || 'Jemand' };
+    const pool = players.filter(p => p !== exclude);
+    if (!pool.length) return { p: 'Jemand', p2: 'Jemand' };
+    const p = fairPick(pool); picked[p] = (picked[p] || 0) + 1; lastP = p;
+    const rest = pool.filter(x => x !== p); const p2 = rest.length ? fairPick(rest) : p;
+    if (p2 !== p) picked[p2] = (picked[p2] || 0) + 0.5;
+    return { p, p2 };
   }
   function fill(t, ctx) {
     return esc(t)

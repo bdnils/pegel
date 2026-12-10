@@ -12,8 +12,16 @@ Ablauf pro Runde: 1 Punkt umsetzen → Klick-Test (app/_test.html) + Screenshot 
 - [x] Schluck-Zähler „Pegel-Stand“ (v1.6.0): automatisch in Spielen mit klarem Verlierer, manuell per 🍺-Knopf, Podium auf Startseite
 - [x] Wischen + Zurückblättern in Vorglühen, Nie, WWE, Ring of Fire (v1.7.0, noch nicht als APK)
 - [x] Startseite: Animationen, Deko-Kacheln, Filter-Chips, Zufallsspiel (Release v1.7.0, App zeigt 1.8.0)
-- [ ] Vorglühen: Spieler-gezielte Karten gleichmäßiger verteilen (keiner wird vergessen)
-- [ ] Einstellungen: Spicy an/aus, Shots an/aus
+- [x] Faire Spielerauswahl in Vorglühen & Co. (jeder kommt gleich oft dran)
+- [-] Einstellungen Spicy/Shots an/aus – bewusst weggelassen, der User will beides
+
+## Neue Ideen (Runde 10)
+- [ ] Neues Spiel: Schätzfragen (alle schätzen, wer am weitesten weg liegt, trinkt; Zahlen mit Lösung)
+- [ ] Neues Spiel: Wer bin ich? / Stirn-Raten (Handy an die Stirn, Begriffe, Zeitlimit; pro nicht erratenem Begriff trinken)
+- [ ] Neues Spiel: Saufroulette (6 Becher, einer ist „geladen“ – reihum tippen)
+- [ ] Neues Spiel: Daumenkino/Kategorie-Countdown (Timer, so viele Begriffe wie möglich)
+- [ ] Vorglühen: „Endboss“-Karten alle ~25 Karten (große Gruppenaufgabe)
+- [ ] Haptik/Sound-Schalter in den Einstellungen
 
 ## Erledigt
 - v1.0.0: 10 Spiele, Härte, Spieler, APK-Release
