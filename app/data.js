@@ -270,3 +270,17 @@ const BOMBE = [
   'Social-Media-Apps', 'Tanzstile', 'Möbel', 'Sportwagen', 'Energy-Drinks', 'YouTuber', 'Wörter, die sich auf „Bier“ reimen',
   'Dinge, die man im Club sagt', 'Sexy Berufe', 'Bundesländer', 'Inseln', 'Marken für Turnschuhe', 'Dinge, die klebrig sind',
 ];
+
+/* ---------- Spion: Begriffe ---------- */
+const SPION = [
+  'Bierpong', 'Ballermann', 'Döner', 'Freibad', 'Tinder', 'Kondom', 'Stripclub', 'Polizeikontrolle', 'Fitnessstudio', 'Oktoberfest',
+  'Kater', 'McDonald’s um 4 Uhr', 'Schützenfest', 'Karneval', 'Tattoo-Studio', 'Mallorca', 'Flughafen', 'Hochzeit', 'Casino', 'Sauna',
+  'Kneipe', 'Fußballstadion', 'Uni-Party', 'Fahrschule', 'Grillabend', 'Zeltlager', 'Shisha-Bar', 'Festival', 'Tankstelle', 'Taxi',
+  'Club-Toilette', 'Junggesellenabschied', 'Handschellen', 'Sangria-Eimer', 'Jägermeister', 'Bierkasten', 'Ex-Freundin', 'Schwiegermutter',
+  'FIFA-Abend', 'Champions-League-Finale', 'Netflix and Chill', 'Pizza-Lieferdienst', 'Wasserbett', 'Whirlpool', 'Kreuzfahrt', 'Kirmes',
+  'Autoscooter', 'Achterbahn', 'Feuerwehr', 'Gefängnis', 'Strand', 'Sonnencreme', 'Protein-Shake', 'Bodybuilding-Wettkampf', 'Lapdance',
+  'Erstes Date', 'One-Night-Stand', 'Walk of Shame', 'Morgenlatte', 'Dreier', 'Swingerclub', 'Sexshop', 'Pornodreh', 'Krankenhaus',
+  'Notaufnahme', 'Hausparty', 'Afterhour', 'Türsteher', 'VIP-Bereich', 'Barkeeper', 'Schnapsleiche', 'Kotztüte', 'Wodka-Energy',
+  'Weihnachtsmarkt', 'Glühwein', 'Abi-Ball', 'Klassenfahrt', 'Bundeswehr', 'Baustelle', 'Kebab-Haus', 'Spielhalle', 'Wettbüro',
+  'Bowling', 'Karaoke', 'Paintball', 'Kart-Bahn', 'Skiurlaub', 'Après-Ski', 'Freizeitpark', 'Zoo', 'Dönerspieß', 'Trampolinhalle',
+];

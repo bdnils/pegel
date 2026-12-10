@@ -1,7 +1,7 @@
 /* Pegel – Trinkspiele zum Vorglühen */
 'use strict';
 (function () {
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -92,7 +92,7 @@
     screen = 'home';
     const h = HAERTE.find(x => x.f === haerte) || HAERTE[1];
     app.innerHTML = `<div class="home">
-      <div class="logo"><div><h1>Pegel</h1><small>10 Trinkspiele zum Vorglühen</small></div>
+      <div class="logo"><div><h1>Pegel</h1><small>${GAMES.length} Trinkspiele zum Vorglühen</small></div>
         <button class="iconbtn" data-a="about" aria-label="Info">ⓘ</button></div>
       <div class="panel"><div class="panel-h"><span>Spieler (${players.length})</span><button data-a="players">Bearbeiten</button></div>
         <div class="chips">${players.map(p => `<span class="chip">${esc(p)}</span>`).join('')}<button class="chip add" data-a="players">+ Spieler</button></div></div>
@@ -100,7 +100,7 @@
         <div class="seg">${HAERTE.map(x => `<button class="${x.f === haerte ? 'on' : ''}" data-h="${x.f}">${x.n}</button>`).join('')}</div>
         <div class="seg-note">${h.d}</div></div>
       <div class="sect">Spiele</div>
-      <div class="grid">${GAMES.map((g, i) => `<button class="gc ${i === 0 || i === GAMES.length - 1 ? 'wide' : ''}" style="--c1:${g.c[0]};--c2:${g.c[1]}" data-g="${g.id}">
+      <div class="grid">${GAMES.map((g, i) => `<button class="gc ${i === 0 || (i === GAMES.length - 1 && GAMES.length % 2 === 0) ? 'wide' : ''}" style="--c1:${g.c[0]};--c2:${g.c[1]}" data-g="${g.id}">
         <span class="em">${g.em}</span><span class="tag">${g.mode}</span><h3>${g.name}</h3><p>${g.sub}</p></button>`).join('')}</div>
       <div class="foot">Pegel ${VERSION} · nur ab 18 · trinkt zwischendurch Wasser<br>und keiner fährt danach mehr Auto.</div>
     </div>`;
@@ -610,6 +610,64 @@
         }, 550);
       }
       render();
+    },
+  });
+
+  // 11 ---------- Spion ----------
+  GAMES.push({
+    id: 'spion', name: 'Spion', em: '🕵️', c: ['#2d3a8c', '#0d0a24'], min: 3, mode: 'Handy rumgeben',
+    sub: 'Alle kennen das Wort – nur der Spion nicht. Findet ihn.',
+    rules: () => [
+      'Das Handy geht reihum. Jeder schaut <b>heimlich</b> auf seine Rolle: Alle sehen dasselbe <b>Wort</b>, nur der <b>Spion</b> nicht' + (players.length >= 6 ? ' (bei 6+ Spielern gibt es zwei Spione)' : '') + '.',
+      'Dann sagt reihum jeder <b>ein Wort</b>, das zum Begriff passt – nicht zu offensichtlich, sonst weiß der Spion Bescheid. Zwei Runden.',
+      `Danach zeigt ihr auf drei auf den Verdächtigen und tippt ihn an. <b>Spion erwischt:</b> Er trinkt ${sips(4)} – darf aber das Wort raten. Richtig geraten: alle anderen trinken ${sips(3)}.`,
+      `<b>Falscher Verdacht:</b> Alle außer dem Spion trinken ${sips(3)}, der Spion verteilt ${sips(5)}. Der Unschuldige, auf den gezeigt wurde, darf ${sips(2)} verteilen.`,
+    ],
+    play(body) {
+      const draw = bag(SPION); let word, spies, k, start;
+      function newRound() {
+        word = draw(); k = 0; start = rnd(players.length);
+        const order = shuffle(players.map((_, i) => i));
+        spies = order.slice(0, players.length >= 6 ? 2 : 1);
+        handOver();
+      }
+      const who = () => (start + k) % players.length;
+      function handOver() {
+        if (k >= players.length) return discuss();
+        const p = esc(players[who()]);
+        body.innerHTML = tapCard(body, `<div class="pop"><span class="label">${k + 1} / ${players.length}</span><div class="ctext">Handy an <span class="name">${p}</span></div><div class="bomb">🤫</div><div class="csub">Keiner sonst schaut!</div></div>`, '') +
+          `<div class="btns one"><button class="gb gold" data-show>Ich bin ${p} – zeigen</button></div>`;
+        $('[data-show]', body).onclick = reveal;
+      }
+      function reveal() {
+        const spy = spies.includes(who());
+        body.innerHTML = tapCard(body, spy
+          ? `<div class="pop"><div class="bomb">🕵️</div><div class="ctext">Du bist der <span class="name">Spion</span>!</div><div class="csub">Du kennst das Wort nicht. Hör gut zu und bluff dich durch.</div></div>`
+          : `<div class="pop"><span class="label">Das Wort</span><div class="ctext" style="font-size:44px">${esc(word)}</div><div class="csub">Merk es dir. Einer von euch kennt es nicht.</div></div>`, '') +
+          `<div class="btns one"><button class="gb" data-hide>Verstecken & weitergeben</button></div>`;
+        $('[data-hide]', body).onclick = () => { k++; handOver(); };
+      }
+      function discuss() {
+        body.innerHTML = tapCard(body, `<div class="pop"><span class="label">Alle haben geschaut</span><div class="ctext sm"><span class="name">${esc(players[rnd(players.length)])}</span> beginnt. Reihum sagt jeder ein Wort zum Begriff – zwei Runden.</div>
+          <div class="csub">Dann auf drei auf den Spion zeigen!</div></div>`, '') +
+          `<div class="btns one"><button class="gb gold" data-vote>Abstimmen</button></div>`;
+        $('[data-vote]', body).onclick = vote;
+      }
+      function vote() {
+        body.innerHTML = `<div class="q" style="margin:6px 0 14px">Auf wen zeigen die meisten?</div><div class="scroll"><div class="rlist">${players.map((p, i) => `<button class="rrow" data-v="${i}">${esc(p)}<span>👉</span></button>`).join('')}</div></div>`;
+        body.querySelectorAll('[data-v]').forEach(b => b.onclick = () => result(+b.dataset.v));
+      }
+      function result(i) {
+        const names = spies.map(s => esc(players[s])).join(' & ');
+        vib(300);
+        if (spies.includes(i)) {
+          overlay(body, 'good', '🎯', 'Erwischt!', `<span class="name">${esc(players[i])}</span> ist Spion und trinkt <b>${sips(4)}</b>.<br>Jetzt darf er das Wort raten …`, 'Wort zeigen', () =>
+            overlay(body, 'neutral', '🔎', esc(word), `Richtig geraten? Dann trinken alle anderen <b>${sips(3)}</b>.${spies.length > 1 ? `<br>Zweiter Spion war: ${names}` : ''}`, 'Neue Runde', newRound));
+        } else {
+          overlay(body, 'bad', '🤡', 'Falscher Verdacht!', `${esc(players[i])} ist unschuldig und verteilt <b>${sips(2)}</b>.<br>Spion war: <span class="name">${names}</span> – er verteilt <b>${sips(5)}</b>, alle anderen trinken <b>${sips(3)}</b>.<br>Das Wort: <b>${esc(word)}</b>`, 'Neue Runde', newRound);
+        }
+      }
+      newRound();
     },
   });
 
