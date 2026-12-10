@@ -213,3 +213,13 @@ input { font: inherit; }
 .duel .half b { font-size: 40px; font-weight: 900; margin-top: 6px; }
 .duel.go .half { background: #1fbf5b; }
 .duel.fake .half { background: #ffb800; color: #3a2800; }
+
+/* Saufpyramide */
+.hand { display: flex; gap: 10px; justify-content: center; margin-top: 10px; }
+.hand .pc { width: 96px; height: 138px; } .hand .pc .mid { font-size: 48px; } .hand .pc .tl, .hand .pc .br { font-size: 17px; }
+.pyr { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 6px; }
+.prow2 { display: flex; gap: 6px; position: relative; }
+.prow2 .pc.sm { width: 52px; height: 74px; border-radius: 8px; }
+.prow2 .pc.sm .tl { font-size: 13px; } .prow2 .pc.sm .mid { font-size: 24px; padding-top: 8px; }
+.prow2 .pc.hl { outline: 3px solid #ffd23f; outline-offset: 2px; }
+.prow2 .rv { position: absolute; right: -26px; top: 50%; transform: translateY(-50%); font-size: 12px; font-weight: 900; opacity: .7; }

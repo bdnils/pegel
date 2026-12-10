@@ -1,7 +1,7 @@
 /* Pegel – Trinkspiele zum Vorglühen */
 'use strict';
 (function () {
-  const VERSION = '1.4.0';
+  const VERSION = '1.5.0';
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -815,6 +815,73 @@
       }
       pair();
       return () => clearTimeout(t1);
+    },
+  });
+
+  // 15 ---------- Saufpyramide ----------
+  GAMES.push({
+    id: 'pyramide', name: 'Saufpyramide', em: '🔺', c: ['#ff6a88', '#6a11cb'], min: 2, mode: 'Bluffen',
+    sub: 'Merk dir deine Karten. Verteile – oder bluff dich durch.',
+    rules: () => [
+      'Jeder bekommt <b>3 Handkarten</b>: Das Handy geht reihum, jeder merkt sich seine Karten heimlich.',
+      'Dann wird die <b>Pyramide</b> von unten nach oben aufgedeckt. Unterste Reihe ist 1 Schluck wert, die Spitze 5 – bei „Hart“ ×1,5.',
+      'Hast du den Wert der aufgedeckten Karte auf der Hand (z. B. eine 7), darfst du die Schlücke <b>an jemanden verteilen</b>. Pro passender Karte einmal. <b>Bluffen ist erlaubt!</b>',
+      'Wer verteilt bekommt, kann <b>anzweifeln</b>: Mit „Karte prüfen“ checkt die App. <b>Gelogen?</b> Der Bluffer trinkt das Doppelte. <b>Stimmt?</b> Der Zweifler trinkt das Doppelte.',
+    ],
+    play(body) {
+      let deck, hands, pyr, open, k;
+      const ROWS = [5, 4, 3, 2, 1];
+      function deal() {
+        deck = newDeck(); hands = players.map(() => [deck.pop(), deck.pop(), deck.pop()]);
+        pyr = []; ROWS.forEach((n, r) => { for (let i = 0; i < n; i++) pyr.push({ c: deck.pop(), row: r }); });
+        open = 0; k = 0; showHand();
+      }
+      function showHand() {
+        if (k >= players.length) return board();
+        body.innerHTML = tapCard(body, `<div class="pop"><span class="label">Karten verteilen · ${k + 1}/${players.length}</span><div class="ctext">Handy an <span class="name">${esc(players[k])}</span></div><div class="bomb">🃏</div><div class="csub">Keiner sonst schaut!</div></div>`, '') +
+          `<div class="btns one"><button class="gb gold" data-s>Meine Karten zeigen</button></div>`;
+        $('[data-s]', body).onclick = () => {
+          body.innerHTML = tapCard(body, `<span class="label">${esc(players[k])}, merk sie dir!</span><div class="hand">${hands[k].map(c => cardHTML(c, 'flip')).join('')}</div>`, '') +
+            `<div class="btns one"><button class="gb" data-h>Gemerkt – verstecken</button></div>`;
+          $('[data-h]', body).onclick = () => { k++; showHand(); };
+        };
+      }
+      function board(flip) {
+        const cur = open > 0 ? pyr[open - 1] : null;
+        const rowsHTML = [4, 3, 2, 1, 0].map(r => `<div class="prow2">${pyr.map((x, i) => x.row === r ? `<div class="pc sm ${i < open && isRed(x.c.s) ? 'red' : ''} ${i === open - 1 && flip ? 'flip' : ''} ${i === open - 1 ? 'hl' : ''} ${i < open ? '' : 'back'}">${i < open ? `<span class="tl">${rName(x.c.r)}</span><span class="mid">${x.c.s}</span>` : ''}</div>` : '').join('')}<span class="rv">${r + 1}</span></div>`).join('');
+        const ART = { 11: 'einen <b>Buben</b>', 12: 'eine <b>Dame</b>', 13: 'einen <b>König</b>', 14: 'ein <b>Ass</b>' };
+        const info = cur ? `Wer ${ART[cur.c.r] || `eine <b>${cur.c.r}</b>`} hat, verteilt <b>${sips(cur.row + 1)}</b> pro Karte.` : 'Deckt die erste Karte auf!';
+        body.innerHTML = `<div class="pyr">${rowsHTML}</div><div class="csub" style="text-align:center;margin:10px auto 0;font-size:16px">${info}</div>
+          <div class="btns"><button class="gb dark" data-chk ${cur ? '' : 'disabled'}>Karte prüfen</button><button class="gb gold" data-n>${open >= pyr.length ? 'Neue Runde' : 'Aufdecken'}</button></div>
+          <div class="tapnote"><button data-mine style="text-decoration:underline;font-weight:800">Meine Karten nochmal ansehen</button></div>`;
+        $('[data-n]', body).onclick = () => { if (open >= pyr.length) return deal(); open++; vib(40); board(true); };
+        $('[data-chk]', body).onclick = check;
+        $('[data-mine]', body).onclick = peek;
+      }
+      function pickPlayer(title, fn) {
+        body.innerHTML = `<div class="q" style="margin:6px 0 14px">${title}</div><div class="scroll"><div class="rlist">${players.map((p, i) => `<button class="rrow" data-v="${i}">${esc(p)}<span>👉</span></button>`).join('')}</div></div>
+          <div class="btns one"><button class="gb dark" data-b>Zurück</button></div>`;
+        body.querySelectorAll('[data-v]').forEach(b => b.onclick = () => fn(+b.dataset.v));
+        $('[data-b]', body).onclick = () => board();
+      }
+      function check() {
+        const cur = pyr[open - 1];
+        pickPlayer('Wer wird angezweifelt?', i => {
+          const has = hands[i].filter(c => c.r === cur.c.r).length;
+          vib(250);
+          overlay(body, has ? 'good' : 'bad', has ? '😇' : '🤥', has ? 'Stimmt!' : 'Geblufft!',
+            has ? `${esc(players[i])} hat ${has === 1 ? 'eine passende Karte' : has + ' passende Karten'}. Der Zweifler trinkt <b>${sips((cur.row + 1) * 2)}</b>.`
+                : `${esc(players[i])} hat <b>keine</b> passende Karte und trinkt <b>${sips((cur.row + 1) * 2)}</b>.`, 'Weiter', () => board());
+        });
+      }
+      function peek() {
+        pickPlayer('Wer will seine Karten sehen?', i => {
+          body.innerHTML = tapCard(body, `<span class="label">Nur ${esc(players[i])} schaut!</span><div class="hand">${hands[i].map(c => cardHTML(c)).join('')}</div>`, '') +
+            `<div class="btns one"><button class="gb" data-h>Verstecken</button></div>`;
+          $('[data-h]', body).onclick = () => board();
+        });
+      }
+      deal();
     },
   });
 
