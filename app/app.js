@@ -1,7 +1,7 @@
 /* Pegel – Trinkspiele zum Vorglühen */
 'use strict';
 (function () {
-  const VERSION = '1.15.0';
+  const VERSION = '1.16.0';
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -15,6 +15,20 @@
     get(k, d) { try { const v = JSON.parse(localStorage.getItem('pegel.' + k)); return v == null ? d : v; } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('pegel.' + k, JSON.stringify(v)); } catch (e) { /* voll */ } },
   };
+  const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
+  /** Ziehstapel mit Gedächtnis: merkt sich auch nach dem Schließen der App, was schon dran war.
+      Erst wenn alles einmal kam, geht es von vorn los – das zuletzt gesehene Viertel bleibt noch gesperrt. */
+  function memBag(arr, key) {
+    const k = 'bag.' + key, ids = arr.map(x => hash(Array.isArray(x) ? x.join('|') : x));
+    return () => {
+      let seen = store.get(k, []); if (!Array.isArray(seen)) seen = [];
+      const free = () => { const s = new Set(seen); return ids.map((h, i) => i).filter(i => !s.has(ids[i])); };
+      let f = free();
+      if (!f.length) { seen = seen.slice(-Math.floor(arr.length / 4)); f = free(); }
+      const i = f[rnd(f.length)]; seen.push(ids[i]); store.set(k, seen);
+      return arr[i];
+    };
+  }
   let players = store.get('players', []);
   let haerte = store.get('haerte', 1.5);
   const HAERTE = [{ f: 1, n: 'Locker', d: 'Normale Schluckzahlen.' }, { f: 1.5, n: 'Hart', d: 'Alle Schlücke × 1,5. Für richtiges Vorglühen.' }, { f: 2, n: 'Eskalation', d: 'Alle Schlücke × 2. Ihr wurdet gewarnt.' }];
@@ -384,7 +398,7 @@
       'Wer eine Aufgabe verweigert, trinkt das Doppelte. Endlos spielbar.',
     ],
     play(body) {
-      const draw = bag(VORGLUEHEN), boss = bag(ENDBOSS); let n = 0, bossAt = 18 + rnd(8); const active = [];
+      const draw = memBag(VORGLUEHEN, 'vorgluehen'), boss = memBag(ENDBOSS, 'endboss'); let n = 0, bossAt = 18 + rnd(8); const active = [];
       const LBL = { a: ['Aufgabe', ''], g: ['Alle', ''], d: ['Duell', ''], s: ['Shot', 'shot'], v: ['Neue Regel', 'rule'] };
       function next() {
         n++;
@@ -418,7 +432,7 @@
       'Ehrenregel: Wer bei einer Geschichte erwischt wird, die er verschweigt, trinkt einen Shot.',
     ],
     play(body) {
-      const draw = bag(NIE); let n = 0;
+      const draw = memBag(NIE, 'nie'); let n = 0;
       function next() {
         n++; const dbl = n > 3 && Math.random() < 0.14;
         return `<div class="count">Karte ${n}</div>` + tapCard(body, `<div class="pop">${dbl ? '<span class="label shot">Doppelt</span>' : ''}
@@ -440,7 +454,7 @@
       'Bei <b>Doppelt</b> zählt jeder Finger doppelt. Wer zu spät zeigt, trinkt 1 Schluck extra.',
     ],
     play(body) {
-      const draw = bag(WWE); let n = 0;
+      const draw = memBag(WWE, 'wwe'); let n = 0;
       function next() {
         n++; const dbl = n > 3 && Math.random() < 0.14;
         return `<div class="count">Frage ${n}</div>` + tapCard(body, `<div class="pop">${dbl ? '<span class="label shot">Doppelt</span>' : ''}
@@ -462,7 +476,7 @@
       '<b>Verweigert?</b> Einen Shot. Zweimal hintereinander Wahrheit geht nicht – dann ist Pflicht dran.',
     ],
     play(body) {
-      const dT = bag(WAHRHEIT), dP = bag(PFLICHT); let i = rnd(players.length); const lastT = {};
+      const dT = memBag(WAHRHEIT, 'wahrheit'), dP = memBag(PFLICHT, 'pflicht'); let i = rnd(players.length); const lastT = {};
       function choose() {
         const p = players[i]; const forced = lastT[p];
         body.innerHTML = tapCard(body, `<div class="pop"><span class="label">Handy an</span><div class="ctext"><span class="name">${esc(p)}</span></div>
@@ -496,7 +510,7 @@
     7: ['Himmel', () => `Alle Hände hoch. Der Letzte trinkt ${sips(3)}.`],
     8: ['Kumpel', () => 'Such dir einen Trinkpartner. Bis zur nächsten 8 trinkt er jedes Mal mit, wenn du trinkst.'],
     9: ['Reim', () => `Sag ein Wort, reihum wird gereimt. Wer stockt: ${sips(3)}.`],
-    10: ['Kategorie', () => `Nenn eine Kategorie, reihum Beispiele. Wer stockt: ${sips(3)}. Idee: <b>${esc(BOMBE[rnd(BOMBE.length)])}</b>`],
+    10: ['Kategorie', () => `Nenn eine Kategorie, reihum Beispiele. Wer stockt: ${sips(3)}. Idee: <b>${esc(memBag(BOMBE, 'bombe')())}</b>`],
     11: ['Regel', () => `Stell eine Regel auf. Wer sie bricht, trinkt ${sips(2)}. Gilt bis zum nächsten Buben.`],
     12: ['Fragenmeister', () => `Bis zur nächsten Dame: Wer dir eine Frage beantwortet, trinkt ${sips(2)}.`],
     13: ['King’s Cup', () => 'Kipp einen ordentlichen Schluck deines Getränks in den Becher in der Mitte.'],
@@ -656,7 +670,7 @@
       `Wer das Handy hält, wenn es <b>BOOM</b> macht, trinkt einen <b>Shot</b> oder ${sips(5)} – die App entscheidet.`,
     ],
     play(body) {
-      const draw = bag(BOMBE); let t1 = null, t2 = null;
+      const draw = memBag(BOMBE, 'bombe'); let t1 = null, t2 = null;
       function ready() {
         const cat = draw();
         body.innerHTML = tapCard(body, `<div class="pop"><span class="label">Kategorie</span><div class="ctext">${esc(cat)}</div><div class="bomb">💣</div></div>`, '') +
@@ -802,7 +816,7 @@
       `<b>Falscher Verdacht:</b> Alle außer dem Spion trinken ${sips(3)}, der Spion verteilt ${sips(5)}. Der Unschuldige, auf den gezeigt wurde, darf ${sips(2)} verteilen.`,
     ],
     play(body) {
-      const draw = bag(SPION); let word, spies, k, start;
+      const draw = memBag(SPION, 'spion'); let word, spies, k, start;
       function newRound() {
         word = draw(); k = 0; start = rnd(players.length);
         const order = shuffle(players.map((_, i) => i));
@@ -821,7 +835,7 @@
         const spy = spies.includes(who());
         body.innerHTML = tapCard(body, spy
           ? `<div class="pop"><div class="bomb">🕵️</div><div class="ctext">Du bist der <span class="name">Spion</span>!</div><div class="csub">Du kennst das Wort nicht. Hör gut zu und bluff dich durch.</div></div>`
-          : `<div class="pop"><span class="label">Das Wort</span><div class="ctext" style="font-size:44px">${esc(word)}</div><div class="csub">Merk es dir. Einer von euch kennt es nicht.</div></div>`, '') +
+          : `<div class="pop"><span class="label">Das Wort</span><div class="ctext" style="font-size:${Math.min(44, Math.floor(520 / Math.max(...word.split(/[ -]/).map(x => x.length))))}px">${esc(word)}</div><div class="csub">Merk es dir. Einer von euch kennt es nicht.</div></div>`, '') +
           `<div class="btns one"><button class="gb" data-hide>Verstecken & weitergeben</button></div>`;
         $('[data-hide]', body).onclick = () => { k++; handOver(); };
       }
@@ -918,7 +932,7 @@
       `Bleibt sie geheim, darf der Genannte <b>${sips(3)} trinken</b>, um die Frage doch zu sehen. Sonst grübelt er den Rest des Abends.`,
     ],
     play(body) {
-      const draw = bag(PARANOIA); let pi = rnd(players.length), q;
+      const draw = memBag(PARANOIA, 'paranoia'); let pi = rnd(players.length), q;
       function hand() {
         q = draw();
         body.innerHTML = tapCard(body, `<div class="pop"><span class="label">Handy an</span><div class="ctext"><span class="name">${esc(players[pi])}</span></div><div class="bomb">🤐</div><div class="csub">Nur du liest die Frage!</div></div>`, '') +
@@ -1075,7 +1089,7 @@
       `Trifft jemand <b>genau</b>, trinken alle anderen ${sips(2)}. Wer googelt, trinkt einen Shot.`,
     ],
     play(body) {
-      const draw = bag(SCHAETZ); let n = 0;
+      const draw = memBag(SCHAETZ, 'schaetz'); let n = 0;
       function ask() {
         const [q, a] = draw(); n++;
         body.innerHTML = `<div class="count">Frage ${n}</div>` + tapCard(body, `<div class="pop"><span class="label">Schätzt mal</span><div class="ctext sm">${esc(q)}</div>
@@ -1099,7 +1113,7 @@
       `Schafft er <b>8 oder mehr</b>, verteilt er ${sips(5)}. Dann geht das Handy an den Nächsten.`,
     ],
     play(body) {
-      const draw = bag(STIRN); let pi = rnd(players.length), t1 = null, t2 = null;
+      const draw = memBag(STIRN, 'stirn'); let pi = rnd(players.length), t1 = null, t2 = null;
       function ready() {
         body.innerHTML = tapCard(body, `<div class="pop"><span class="label">Rater</span><div class="ctext"><span class="name">${esc(players[pi])}</span></div><div class="bomb">🤔</div><div class="csub">Handy <b>quer</b> an die Stirn, Bildschirm zu den anderen.<br>⬇ Nach unten kippen = erraten<br>⬆ Nach oben kippen = weiter</div></div>`, '') +
           `<div class="btns one"><button class="gb gold" data-go>Start (60 Sek.)</button></div>`;
