@@ -378,3 +378,49 @@ input { font: inherit; }
 .sqpick .chip.on { background: var(--green); color: #fff; }
 .rrow.mix { background: #fff; border-style: dashed; box-shadow: none; }
 .rrow .stat { font-size: 11px; padding: 2px 8px; }
+
+/* ---------- Jeder am eigenen Handy ---------- */
+.onpanel { background: #BFE6F8; }
+.onpanel p { margin: 0 0 12px; font-size: 14px; line-height: 1.3; }
+.btns2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: stretch; }
+.btns2 .big, .btns2 .big.ghost { margin-top: 0; font-size: 19px; padding: 12px 6px; }
+.onpanel > .big { margin-bottom: 10px; }
+.onform label { display: block; font-weight: 800; font-size: 14px; margin-bottom: 14px; }
+.onform input, .onguess input { display: block; width: 100%; margin-top: 4px; padding: 13px 14px; border-radius: 12px; border: var(--bd); background: #fff; color: var(--ink); outline: none; font-weight: 800; font-size: 18px; }
+.onform input:focus, .onguess input:focus { box-shadow: var(--sh); }
+.onform .code { font-family: var(--display); font-weight: 400; font-size: 34px; letter-spacing: 8px; text-transform: uppercase; text-align: center; padding: 8px; }
+.onq { font-family: var(--display); font-weight: 400; text-transform: uppercase; font-size: 32px; margin: 4px 0 16px; text-align: center; }
+.online .codetag { min-width: 44px; text-align: center; font-family: var(--mono); font-weight: 700; font-size: 12px; }
+.online .scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -18px; padding: 4px 18px 14px; scrollbar-width: none; }
+.online .scroll > .tapzone { flex: none; padding: 12px 0 20px; }
+.onoff { background: var(--red); color: #fff; text-align: center; font-weight: 800; font-size: 14px; padding: 6px 12px; }
+.onroom { display: flex; align-items: center; gap: 16px; background: var(--paper2); color: var(--ink); border: var(--bd); border-radius: 16px; box-shadow: var(--sh); padding: 12px; }
+.onroom .qr { width: 46%; max-width: 190px; flex: none; border-radius: 8px; }
+.onroom small { font-family: var(--mono); font-size: 12px; color: var(--mute); }
+.bigcode { display: block; font-family: var(--display); font-weight: 400; font-size: clamp(34px, 11vw, 48px); letter-spacing: 3px; line-height: 1.1; user-select: text; -webkit-user-select: text; }
+.mini { margin-top: 8px; border: 2px solid var(--ink); border-radius: 8px; padding: 6px 10px; font-weight: 800; font-size: 14px; background: var(--yellow); }
+.onplayers { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 20px; }
+.onplayers .chip { color: var(--ink); background: var(--paper2); padding: 6px 12px; }
+.onplayers .chip.off { opacity: .5; text-decoration: line-through; }
+.onplayers .chip button { margin: -6px -8px -6px 2px; padding: 8px; font-weight: 800; color: var(--red); }
+.ongames { display: grid; gap: 10px; margin-top: 12px; }
+.ongames button { display: flex; align-items: center; gap: 14px; text-align: left; background: var(--c1) var(--grain); color: var(--fg); border: var(--bd); border-radius: 14px; box-shadow: var(--sh); padding: 10px 14px; }
+.ongames button:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+.ongames button:disabled { opacity: .45; }
+.ongames .ic { width: 36px; height: 36px; }
+.ongames b { display: block; font-family: var(--display); font-weight: 400; font-size: 22px; line-height: 1.1; text-transform: uppercase; }
+.ongames small { font-size: 13px; }
+.onpick { margin-top: 2px; }
+.onsent { margin: 10px 0; text-align: center; }
+.odone { text-align: center; font-size: 14px; min-height: 20px; padding-top: 10px; }
+.online .name { color: var(--ink); background: var(--yellow); border-radius: 4px; padding: 0 5px; }
+.onsum { text-align: center; font-size: 19px; font-weight: 800; line-height: 1.5; margin: 4px 0 14px; }
+.onres { display: grid; gap: 6px; }
+.onres > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--paper2); color: var(--ink); border: 2px solid var(--ink); border-radius: 10px; padding: 8px 12px; font-weight: 800; }
+.onres > .hot { box-shadow: var(--sh); }
+.onguess { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.onguess input { flex: 1; min-width: 0; margin: 0; font-size: 24px; }
+.onguess span { font-weight: 800; max-width: 45%; }
+.onguess button { flex: 1 0 100%; }
+.peekz { touch-action: none; }
+.peekz .shown, .peekz.show .hid { display: none; } .peekz.show .shown { display: block; }

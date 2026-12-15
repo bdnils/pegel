@@ -1,0 +1,23 @@
+# Start:  docker compose up -d --build     Ende:  docker compose down
+services:
+  pegel-server:
+    build: .
+    image: pegel-server
+    container_name: pegel-server
+    restart: unless-stopped
+    environment:
+      BIND: 0.0.0.0:8092
+    ports:
+      - "127.0.0.1:8092:8092"   # nur lokal, von außen geht es ausschließlich über nginx/HTTPS
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    logging:
+      driver: json-file
+      options: { max-size: 1m, max-file: "2" }

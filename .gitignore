@@ -3,3 +3,5 @@ www/
 android/
 package-lock.json
 app/_*.html
+server/target/
+__pycache__/

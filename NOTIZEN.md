@@ -21,6 +21,7 @@ Ablauf pro Runde: 1 Punkt umsetzen → Klick-Test (app/_test.html) + Screenshot 
 - [x] Neues Spiel: Saufroulette (8 Becher, Pott, goldener Becher)
 - [x] v1.14.0: Saufjack, Abend-Bilanz (Kassenbon teilen), helles Redesign „Kneipe um 23 Uhr“, neues Icon
 - [x] v1.16.0: Inhalte stark erweitert (Wer bin ich 1807, Vorglühen 548 + 40 Endboss, Bombe 433, Nie 424, WWE 352, Spion 299, Schätzen 191, Wahrheit 188 / Pflicht 172, Paranoia 183). `memBag` merkt sich gezogene Karten auch nach App-Neustart (localStorage pegel.bag.*)
+- [x] v1.17.0: „Jeder am eigenen Handy“ (app/online.js + Rust-Server in server/): Wer würde eher, Nie, Schätzfragen, Spion, Paranoia. Tests: cargo test, server/tests/angriff.py, server/tests/handys.py. Braucht pegel.timecraften.de (DNS + nginx + certbot, siehe server/pegel.nginx.conf)
 - [ ] Neues Spiel: Daumenkino/Kategorie-Countdown (Timer, so viele Begriffe wie möglich)
 - [x] Vorglühen: Endboss-Karten alle 20–30 Karten (15 Stück)
 - [x] Ton- und Vibrations-Schalter (v1.12.0)

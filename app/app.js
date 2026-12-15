@@ -1,7 +1,7 @@
 /* Pegel – Trinkspiele zum Vorglühen */
 'use strict';
 (function () {
-  const VERSION = '1.16.0';
+  const VERSION = '1.17.0';
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -252,6 +252,7 @@
         <div class="panel-h"><span>Pegel-Stand</span><span class="ph-btns"><button data-a="bon">${icon('receipt')} Bilanz</button><button data-a="tally">Alle</button></span></div>
         <ol class="podium">${r.slice(0, 3).map((x, i) => `<li><span class="rk">${i + 1}</span><b>${esc(x.n)}</b><small>${x.s} Schl. · ${x.sh} ${x.sh === 1 ? 'Shot' : 'Shots'}</small></li>`).join('')}</ol>
       </section>` : ''}
+      ${online.panel()}
       <section class="panel">
         <div class="panel-h"><span>Härte</span><span class="note">${h.d}</span></div>
         <div class="seg">${HAERTE.map(x => `<button class="${x.f === haerte ? 'on' : ''}" data-h="${x.f}">${x.n}<small>×${String(x.f).replace('.', ',')}</small></button>`).join('')}</div>
@@ -266,6 +267,7 @@
     </div>`;
     app.onclick = e => {
       const b = e.target.closest('button') || e.target.closest('[data-a="tally"]'); if (!b) return;
+      if (b.dataset.on) return online.click(b.dataset.on);
       if (b.dataset.a === 'players') return renderPlayers();
       if (b.dataset.a === 'about') return about();
       if (b.dataset.a === 'bon') { e.stopPropagation(); return bonSheet(); }
@@ -371,6 +373,7 @@
     fwd();
   }
   // Helfer für Spiele
+  const fitWord = w => Math.min(44, Math.floor(520 / Math.max(...w.split(/[ -]/).map(x => x.length))));
   const tapCard = (body, inner, note = 'Tippen = weiter · links tippen oder wischen = zurück') =>
     `<div class="tapzone">${inner}</div>${note ? `<div class="tapnote">${note}</div>` : ''}`;
   function overlay(body, cls, em, title, text, btn, fn, btn2, fn2) {
@@ -835,7 +838,7 @@
         const spy = spies.includes(who());
         body.innerHTML = tapCard(body, spy
           ? `<div class="pop"><div class="bomb">🕵️</div><div class="ctext">Du bist der <span class="name">Spion</span>!</div><div class="csub">Du kennst das Wort nicht. Hör gut zu und bluff dich durch.</div></div>`
-          : `<div class="pop"><span class="label">Das Wort</span><div class="ctext" style="font-size:${Math.min(44, Math.floor(520 / Math.max(...word.split(/[ -]/).map(x => x.length))))}px">${esc(word)}</div><div class="csub">Merk es dir. Einer von euch kennt es nicht.</div></div>`, '') +
+          : `<div class="pop"><span class="label">Das Wort</span><div class="ctext" style="font-size:${fitWord(word)}px">${esc(word)}</div><div class="csub">Merk es dir. Einer von euch kennt es nicht.</div></div>`, '') +
           `<div class="btns one"><button class="gb" data-hide>Verstecken & weitergeben</button></div>`;
         $('[data-hide]', body).onclick = () => { k++; handOver(); };
       }
@@ -1538,6 +1541,7 @@
     roulette: '<path d="M13 10h22l-3 30H16z"/><path d="M19 20l10 10M29 20 19 30"/>',
     saufjack: '<rect x="6" y="11" width="20" height="28" rx="3" transform="rotate(-10 16 25)"/><rect x="22" y="9" width="20" height="28" rx="3" transform="rotate(8 32 23)"/><path d="M32 18c3 3 4 5 0 9-4-4-3-6 0-9z"/>',
     songquiz: '<path d="M18 36V11l22-5v25"/><circle cx="12" cy="36" r="6"/><circle cx="34" cy="31" r="6"/><path d="M18 18l22-5"/>',
+    phones: '<rect x="6" y="12" width="16" height="28" rx="3"/><rect x="26" y="8" width="16" height="28" rx="3"/><path d="M13 35h2M33 31h2"/>',
     beer: '<path d="M12 14h20v24a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4z"/><path d="M32 19h4a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4h-4"/><path d="M12 14c0-4 3-6 6-6 1-2 3-3 5-3s5 2 5 4c3 0 4 2 4 5"/><path d="M18 22v12M26 22v12"/>',
     info: '<circle cx="24" cy="24" r="17"/><path d="M24 22v11M24 15h0"/>',
     dice: '<rect x="8" y="8" width="32" height="32" rx="7"/><path d="M17 17h0M31 31h0M24 24h0"/>',
@@ -1559,11 +1563,14 @@
     if (PL.App) PL.App.addListener('backButton', () => {
       if (modalOpen) return closeModal();
       if (screen === 'game') return quitGame();
+      if (screen === 'online') return online.leave();
       if (screen !== 'home') return renderHome();
       PL.App.exitApp();
     });
   }
   nativeSetup();
+  const online = window.PegelOnline({ $, esc, app, store, sheet, closeModal, toast, vib, beep, icon, rnd, memBag, PL, native: NATIVE, fit: fitWord,
+    haerte: () => haerte, home: renderHome, setScreen: s => { screen = s; }, game: id => GAMES.find(g => g.id === id) });
   renderHome();
   if (!NATIVE && /[?&](code|error)=/.test(location.search) && store.get('spv', null)) { const u = location.href; history.replaceState(null, '', location.pathname); spotifyReturn(u); }
   if (!store.get('seen18', false)) {
@@ -1572,5 +1579,6 @@
       <li>Jeder darf jederzeit aussteigen oder Wasser trinken. Danach fährt keiner mehr Auto.</li></ol>
       <button class="big" data-close>Ich bin 18+ – los</button></div>`, ['#ff5fa2', '#7c5cff']);
     store.set('seen18', true);
-  }
+    const zu = modalOpen; modalOpen = () => { zu(); online.boot(); }; // erst 18+, dann Raum
+  } else online.boot();
 })();

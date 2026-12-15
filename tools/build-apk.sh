@@ -6,7 +6,7 @@ VC=${VC:-1}
 rm -rf www android
 npm install --no-audit --no-fund --silent
 mkdir -p www/cap
-cp app/index.html app/style.css app/data.js app/app.js app/icon.png www/
+cp app/index.html app/style.css app/data.js app/online.js app/app.js app/icon.png www/
 cp -r app/fonts www/
 cp node_modules/@capacitor/core/dist/capacitor.js www/cap/core.js
 TAGS='<script src="cap/core.js"></script>'
